@@ -59,16 +59,19 @@ def run_launcher(args: list[str], logs: Path, timeout: float = 660) -> tuple[int
 
 
 def port_available(port: int) -> bool:
-    """True when nothing listens on the loopback port and it can be bound."""
+    """True when nothing listens on the loopback port.
+
+    Outside Windows the port is not test-bound: connections of a server that just stopped
+    linger in TIME_WAIT and would make a second run right after the first look blocked. If
+    the port cannot be bound after all, llama-server exits and its startup error is shown.
+    """
     with socket.socket() as client:
         client.settimeout(1)
         if client.connect_ex(("127.0.0.1", port)) == 0:
             return False
+    if os.name != "nt":
+        return True
     with socket.socket() as probe:
-        if os.name != "nt":
-            # Connections of a server that just stopped linger in TIME_WAIT for a while;
-            # without this a second run right after the first would see a busy port.
-            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind(("127.0.0.1", port))
         except OSError:
