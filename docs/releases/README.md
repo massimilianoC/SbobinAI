@@ -5,6 +5,7 @@ A short note per release; the full list of changes is in the
 
 | Release | Highlights |
 | --- | --- |
+| [2026.12.23-feature](2026.12.23-feature.md) | macOS on Apple Silicon (Metal, beta), one entry point to install and run, documentation for users and coding agents. |
 | [2026.11.16-critical](2026.11.16-critical.md) | The desktop app no longer hangs when it starts the model itself; live progress map, close confirmation. |
 | [2026.11.05-feature](2026.11.05-feature.md) | Guided desktop app (Windows preview), selectable outputs, MP4 preview, intervals; public alpha. |
 | [2026.10.04-feature](2026.10.04-feature.md) | Agent-friendly CLI, automatic CUDA → Vulkan → CPU fallback, wizard in six languages. |

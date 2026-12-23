@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-05, revised 2026-11-16 (release [2026.11.16-critical](releases/2026.11.16-critical.md))  
 **Role:** User guide and implementation boundaries  
-**Status:** Windows desktop preview; Linux/macOS inference and packaged releases
+**Status:** Windows desktop preview, beta on macOS (Apple Silicon); Linux inference and packaged releases
 are not verified. See [verification](verification.md#guided-desktop-preview-2026-11-05)
 and the [latest real-run evidence](verification.md#desktop-model-start-close-confirmation-and-live-feedback-2026-11-13).
 
@@ -20,6 +20,9 @@ and the [latest real-run evidence](verification.md#desktop-model-start-close-con
 - [Verification](#verification)
 
 ## Start the app
+
+**macOS:** `python3 sbobinai.py desktop` installs what is missing and opens the window. The
+rest of this section is for Windows.
 
 Complete the existing [README installation](../README.md#installation-windows--nvidia)
 first. Add the optional UI dependency to the same environment:
@@ -357,7 +360,7 @@ platform/backend is claimed supported based on GUI portability alone.
 
 Deferred: video thumbnails, GUI batch, cancelling a run without
 closing the window, localized UI, packaged installers/portable bundles, code signing,
-Metal backend selection and real Linux/macOS acceptance. This preview runs from
+real Linux acceptance. This preview runs from
 the installed project environment rather than a standalone executable bundle.
 
 ## Verification

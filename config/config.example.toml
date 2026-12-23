@@ -92,7 +92,7 @@ intermediate_interval_seconds = 10.0
 # max_file_size = 12000000000
 
 # Root folder for downloaded resources (models, VAD, llama.cpp runtime). Use forward
-# slashes or a single-quoted Windows path. `audio-transcript setup` downloads into it.
+# slashes (also on Windows) or a single-quoted Windows path. `audio-transcript setup` downloads into it.
 [resources]
 store = "D:/ai-models"
 
@@ -113,11 +113,12 @@ context_size = 8192
 parallel = 2
 # gpu_layers = 99
 # Inference backend: "auto" tries `fallback` in order and takes the first backend whose
-# runtime is installed and (cuda, vulkan) lists a real device; the launcher then prints a
-# prominent warning. A fixed "cuda", "vulkan" or "cpu" never falls back and fails clearly.
+# runtime is installed and (GPU backends) lists a real device; the launcher then prints a
+# prominent warning. A fixed "cuda", "metal", "vulkan" or "cpu" never falls back and fails clearly.
 # Measured on the reference machine: Vulkan is about 2x and CPU about 9x slower than CUDA,
 # with identical transcripts. None of these keys is part of job identity.
 backend = "auto"
+# macOS uses ["metal", "cpu"]; init-config writes the list for the system it runs on.
 fallback = ["cuda", "vulkan", "cpu"]
 # Optional: pick a device (see `llama-server --list-devices`) and the CPU thread count
 # (default: physical cores).
@@ -130,5 +131,6 @@ fallback = ["cuda", "vulkan", "cpu"]
 # works as the CUDA runtime.
 [server.runtimes]
 cuda = "runtimes/llama.cpp-cuda"
+metal = "runtimes/llama.cpp-metal-b11389"
 vulkan = "runtimes/llama.cpp-vulkan-b11389"
 cpu = "runtimes/llama.cpp-cpu-b11389"

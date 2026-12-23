@@ -58,7 +58,18 @@ def nvidia_gpu_present(timeout: float = 15.0) -> bool:
 
 
 def physical_cores() -> int | None:
-    """Physical CPU cores on Windows (None elsewhere or on failure)."""
+    """Physical CPU cores on Windows, performance cores on macOS (None elsewhere)."""
+    if sys.platform == "darwin":
+        for key in ("hw.perflevel0.physicalcpu", "hw.physicalcpu"):
+            try:
+                result = subprocess.run(
+                    ["/usr/sbin/sysctl", "-n", key], capture_output=True, text=True, timeout=5
+                )
+                if result.returncode == 0 and int(result.stdout) > 0:
+                    return int(result.stdout)
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                continue
+        return None
     if sys.platform != "win32":
         return None
     try:

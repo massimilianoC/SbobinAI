@@ -1,4 +1,9 @@
-# Shared NVIDIA CUDA runtime
+# Runtime setup
+
+> **macOS and Linux:** `python3 sbobinai.py install` does everything; see the
+> [README](../README.md#installation). Read here only
+> [the backends](#inference-backends-and-automatic-fallback). The rest of this page is
+> about the shared CUDA runtime on Windows.
 
 Reviewed: 2026-10-02. Runtime: llama.cpp `b11193`, Windows x64, CUDA 13.4.
 The maintainer deployment requirement is **NVIDIA GPU inference through CUDA**;
@@ -41,12 +46,15 @@ The current installation allows ordinary Windows users to read/execute binaries.
 
 Added 2026-10-04 (implements MP-02, MP-03, MP-04 for Windows and MP-06 of the
 [multiplatform analysis](multiplatform-porting.md)). The same GGUF files run on
-three llama.cpp runtime variants; measured on one desktop (a 16 GB NVIDIA GPU,
-12-core CPU) through the production pipeline, the transcripts were identical:
+several llama.cpp runtime variants; measured on one desktop (a 16 GB NVIDIA GPU,
+12-core CPU) through the production pipeline, the CUDA, Vulkan and CPU transcripts were
+identical. Metal differs in about 0.3 % of words
+([verification](verification.md#macos-and-metal-2026-12-23)):
 
 | Backend | Runtime folder (default, relative to `[resources].store`) | Size | Speed vs CUDA |
 | --- | --- | --- | --- |
 | `cuda` | `runtimes/llama.cpp-cuda` (b11193, CUDA 13.4 + cudart) | ~575 MB | reference |
+| `metal` (macOS, added 2026-12-23) | `runtimes/llama.cpp-metal-b11389` | ~12 MB | similar on an M4 Max (different machine) |
 | `vulkan` | `runtimes/llama.cpp-vulkan-b11389` | ~33 MB | about 2x slower |
 | `cpu` | `runtimes/llama.cpp-cpu-b11389` | ~19 MB | about 9x slower |
 
@@ -62,15 +70,15 @@ temporary folder and renames that folder atomically, then writes
 non-empty folder that setup did not create is never overwritten. The CUDA runtime
 keeps its PowerShell installer (`scripts/install-llamacpp-cuda.ps1`); setup prints
 the exact command. `--backends cuda,vulkan,cpu` picks the runtimes. The default is
-`vulkan,cpu` plus `cuda` when `nvidia-smi` lists a GPU (or only the backend fixed in
+`metal` on Apple Silicon and elsewhere `vulkan,cpu` plus `cuda` when `nvidia-smi` lists a GPU (or only the backend fixed in
 `[server].backend`). `--dry-run` prints each backend with its size.
 
 ### Choose the backend
 
 ```toml
 [server]
-backend = "auto"                       # auto | cuda | vulkan | cpu
-fallback = ["cuda", "vulkan", "cpu"]   # order tried by "auto"
+backend = "auto"                       # auto | cuda | metal | vulkan | cpu
+fallback = ["cuda", "vulkan", "cpu"]   # order tried by "auto"; macOS: ["metal", "cpu"]
 # device = "Vulkan1"                   # optional, see llama-server --list-devices
 # threads = 8                          # CPU backend; default: physical cores
 
@@ -84,7 +92,8 @@ The legacy `runtime_dir` key still works and means the CUDA runtime. With `auto`
 the first backend of `fallback` whose runtime exists and works wins:
 
 - `cuda` needs `ggml-cuda.dll` and a `CUDA<n>:` device in `llama-server --list-devices`.
-- `vulkan` needs `ggml-vulkan.dll` and a `Vulkan<n>:` device (software renderers such
+- `metal` needs `libggml-metal.dylib` and an `MTL<n>:` device.
+- `vulkan` needs `ggml-vulkan.dll` (`libggml-vulkan.so` on Linux) and a `Vulkan<n>:` device (software renderers such
   as llvmpipe do not count).
 - `cpu` needs only a runtime; without a CPU runtime folder another installed runtime
   is reused (`--device none`).

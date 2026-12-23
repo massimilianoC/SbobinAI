@@ -655,6 +655,15 @@ RESOURCE_OPTS = (
     ),
 )
 
+SERVER_OPT = Opt(
+    ("--manage-server",),
+    "Server/runtime",
+    "Start the llama.cpp server described in [server] before the command. On macOS and "
+    "Linux it is stopped at the end; on Windows the shared server keeps running. Without "
+    "this option a server must already be running.",
+    kind="flag",
+)
+
 _RUN_EXIT = (
     (0, "Every job completed, was skipped as already done, or was prepared only."),
     (
@@ -690,7 +699,7 @@ COMMANDS: tuple[Command, ...] = (
             "--force recomputes. A fully transcribed queued source is archived to "
             "--processed-dir unless --no-archive-inputs.",
         ),
-        options=_opts((CONFIG_OPT,), SHARED_OPTS, (JSON_OPT,)),
+        options=_opts((CONFIG_OPT,), SHARED_OPTS, (SERVER_OPT, JSON_OPT)),
         examples=(
             Example(
                 "Transcribe everything in input/ with your local settings",
@@ -753,7 +762,9 @@ COMMANDS: tuple[Command, ...] = (
             "scans, so half-copied files are not read. Runs until Ctrl+C.",
             "Use it for a drop folder on a workstation. For one-off batches prefer `run`.",
         ),
-        options=_opts((CONFIG_OPT,), _hidden(SHARED_OPTS, _HIDDEN_FOR_NON_RUN), (JSON_OPT,)),
+        options=_opts(
+            (CONFIG_OPT,), _hidden(SHARED_OPTS, _HIDDEN_FOR_NON_RUN), (SERVER_OPT, JSON_OPT)
+        ),
         examples=(
             Example(
                 "Watch the input folder until Ctrl+C", "sbobinai watch --config config.local.toml"
@@ -819,6 +830,7 @@ COMMANDS: tuple[Command, ...] = (
                     "es, fr, de, pt. Only the guide changes, never the transcript.",
                     choices=UI_LANGUAGE_CHOICES,
                 ),
+                SERVER_OPT,
                 JSON_OPT,
             ),
         ),
@@ -871,7 +883,9 @@ COMMANDS: tuple[Command, ...] = (
             "Accepts the same options as `run` so you can check exactly the "
             "configuration a run would use.",
         ),
-        options=_opts((CONFIG_OPT,), _hidden(SHARED_OPTS, _HIDDEN_FOR_NON_RUN), (JSON_OPT,)),
+        options=_opts(
+            (CONFIG_OPT,), _hidden(SHARED_OPTS, _HIDDEN_FOR_NON_RUN), (SERVER_OPT, JSON_OPT)
+        ),
         examples=(
             Example("Check the local configuration", "sbobinai doctor --config config.local.toml"),
             Example(
@@ -977,7 +991,7 @@ COMMANDS: tuple[Command, ...] = (
             "(runtime, model and projector paths, alias, port, context size, slots, "
             "GPU layers, base URL) as one JSON object. It also chooses the inference "
             "backend: with backend = auto the runtimes are tried in the fallback "
-            "order (cuda, vulkan, cpu) and the first usable one wins; the result, "
+            "order (cuda, vulkan, cpu; on macOS metal, cpu) and the first usable one wins; the result, "
             "including why other backends were skipped, is in the selection object. "
             "The PowerShell launchers use it; agents can use it to learn how the "
             "local server is set up.",
@@ -1086,10 +1100,10 @@ COMMANDS: tuple[Command, ...] = (
             "Prints the plan (files, sizes, status) of a resources.json profile, "
             "asks for confirmation, downloads missing or partial files with resume, "
             "verifies size and SHA-256 and records provenance. Existing files that "
-            "do not match are never overwritten. The Vulkan and CPU llama.cpp runtimes "
+            "do not match are never overwritten. The Metal, Vulkan and CPU llama.cpp runtimes "
             "are downloaded, verified and extracted by setup itself (runtime-manifest.json "
             "and PROVENANCE.txt are written; a verified installation is skipped). The "
-            "CUDA runtime is large and has its own PowerShell installer; setup prints "
+            "Windows CUDA runtime is large and has its own PowerShell installer; setup prints "
             "the exact command. --backends chooses which runtimes are installed.",
         ),
         options=_opts(
@@ -1114,10 +1128,11 @@ COMMANDS: tuple[Command, ...] = (
                 Opt(
                     ("--backends",),
                     "Server/runtime",
-                    "Comma-separated runtimes to install: cuda, vulkan, cpu.",
+                    "Comma-separated runtimes to install: cuda, metal, vulkan, cpu.",
                     metavar="LIST",
                     default_text=(
-                        "automatic: vulkan and cpu, plus cuda when nvidia-smi finds a GPU "
+                        "automatic: metal on Apple Silicon; vulkan and cpu elsewhere, plus cuda on "
+                        "Windows when nvidia-smi finds a GPU "
                         "(a fixed [server].backend installs only that one)"
                     ),
                 ),
@@ -1493,7 +1508,7 @@ CONFIG_KEYS = tuple(ConfigKey(*row) for row in _CONFIG_ROWS) + (
     ConfigKey(
         "backend",
         "string",
-        'Inference backend: "auto" (try fallback in order), "cuda", "vulkan" or "cpu" '
+        'Inference backend: "auto" (try fallback in order), "cuda", "metal", "vulkan" or "cpu" '
         "(a fixed backend never falls back). Default auto.",
         NO,
         "server",
@@ -1501,22 +1516,22 @@ CONFIG_KEYS = tuple(ConfigKey(*row) for row in _CONFIG_ROWS) + (
     ConfigKey(
         "fallback",
         "list",
-        'Order tried by backend = "auto". Default ["cuda", "vulkan", "cpu"].',
+        'Order tried by backend = "auto". Default ["cuda", "vulkan", "cpu"]; on macOS ["metal", "cpu"].',
         NO,
         "server",
     ),
     ConfigKey(
         "runtimes",
         "table",
-        "[server.runtimes]: backend -> runtime folder (cuda, vulkan, cpu; relative: against "
-        "the store). Missing backends default to the folders setup installs into.",
+        "[server.runtimes]: backend -> runtime folder (cuda, metal, vulkan, cpu; relative: "
+        "against the store). Missing backends default to the folders setup installs into.",
         NO,
         "server",
     ),
     ConfigKey(
         "device",
         "string",
-        'Optional llama.cpp device, for example "Vulkan1" or "CUDA1" (see '
+        'Optional llama.cpp device, for example "Vulkan1", "CUDA1" or "MTL0" (see '
         "llama-server --list-devices).",
         NO,
         "server",
@@ -1633,7 +1648,7 @@ EVENT_TYPES = (
 
 TOP_DESCRIPTION = (
     "SbobinAI transcribes long local audio and video recordings on your own "
-    "NVIDIA GPU: speech detection cuts the audio at pauses, a local model "
+    "computer: speech detection cuts the audio at pauses, a local model "
     "transcribes each chunk, and you get TXT, Markdown, SRT, VTT and JSON plus a "
     "run report. Nothing leaves your machine.",
 )

@@ -7,7 +7,7 @@ description: Transcribe long local audio and video files with the SbobinAI comma
 
 # SbobinAI command line
 
-SbobinAI transcribes long local audio and video recordings on your own NVIDIA GPU: speech detection cuts the audio at pauses, a local model transcribes each chunk, and you get TXT, Markdown, SRT, VTT and JSON plus a run report. Nothing leaves your machine.
+SbobinAI transcribes long local audio and video recordings on your own computer: speech detection cuts the audio at pauses, a local model transcribes each chunk, and you get TXT, Markdown, SRT, VTT and JSON plus a run report. Nothing leaves your machine.
 
 Invoke it as `sbobinai` (aliases: `audio-transcript`, `cli-anything-sbobinai`), or `python -m audio_transcript` from the repository environment. Pass `--config config.local.toml` to every command that accepts it.
 

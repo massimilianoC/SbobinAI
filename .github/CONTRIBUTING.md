@@ -28,6 +28,9 @@ requests; `main` is never pushed to directly.
    .\.venv\Scripts\python.exe -m ruff format --check src tests scripts
    ```
 
+   On macOS and Linux use `.venv/bin/python`. The full list of checks is in
+   [AGENTS.md](../AGENTS.md#verify-a-change).
+
 4. Update the affected documents so they stay accurate and cross-linked, and
    record only what you actually verified. Add a line under *Unreleased* in
    [`docs/CHANGELOG.md`](../docs/CHANGELOG.md) for anything a user would notice.

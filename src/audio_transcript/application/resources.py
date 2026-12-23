@@ -8,17 +8,21 @@ import platform
 import re
 import shutil
 import sys
+import tarfile
 import tomllib
 import zipfile
+import zlib
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
+from ..config import default_fallback
+
 MANIFEST_NAME = "resources.json"
 KINDS = ("model", "projector", "vad", "runtime")
-BACKENDS = ("cuda", "vulkan", "cpu")
-INSTALL_MODES = ("zip",)
+BACKENDS = ("cuda", "metal", "vulkan", "cpu")
+INSTALL_MODES = {"zip": ".zip", "tar.gz": ".tar.gz"}
 RUNTIME_MANIFEST_NAME = "runtime-manifest.json"
 DOWNLOAD_FOLDER = ".downloads"
 PROVENANCE_NAME = "PROVENANCE.txt"
@@ -48,8 +52,8 @@ class Resource:
     license: str
     source: str
     destination: str
-    backend: str = ""  # runtime resources: cuda | vulkan | cpu
-    install: str = ""  # runtime resources: "zip" = setup extracts the archive itself
+    backend: str = ""  # runtime resources: cuda | metal | vulkan | cpu
+    install: str = ""  # runtime resources: "zip" or "tar.gz" = setup extracts it itself
 
 
 class RuntimeInstallError(RuntimeError):
@@ -164,12 +168,12 @@ def parse_manifest(data: object) -> Manifest:
         if install and (
             entry["kind"] != "runtime"
             or install not in INSTALL_MODES
-            or not entry["url"].lower().endswith(".zip")
+            or not entry["url"].lower().endswith(INSTALL_MODES[install])
             or not backend
         ):
             raise ValueError(
-                f"Resource {rid}: install must be 'zip' on a runtime resource with a backend "
-                "and a .zip url"
+                f"Resource {rid}: install must be 'zip' or 'tar.gz' on a runtime resource "
+                "with a backend and a url of that type"
             )
         resources[rid] = Resource(
             id=rid,
@@ -252,13 +256,14 @@ def build_plan(
             items.append(PlanItem(res, path, "other-platform"))
         elif res.kind == "runtime" and backends is not None and res.backend not in backends:
             items.append(PlanItem(res, path, "not-selected"))
-        elif res.kind == "runtime" and res.install == "zip":
+        elif res.kind == "runtime" and res.install:
             if runtime_installed(path, res):
                 items.append(PlanItem(res, path, "installed", res.size_bytes))
             elif path.is_dir() and any(path.iterdir()):
                 items.append(PlanItem(res, path, "conflict"))
             else:
-                part = runtime_archive_path(store, res).with_suffix(".zip.part")
+                part = runtime_archive_path(store, res)
+                part = part.with_name(part.name + ".part")
                 have = part.stat().st_size if part.is_file() else 0
                 items.append(PlanItem(res, path, "extract", have))
         elif res.kind == "runtime":
@@ -353,7 +358,7 @@ def runtime_command(store: Path, runtime_dir: Path | None = None) -> str:
 
 
 def runtime_archive_path(store: Path, resource: Resource) -> Path:
-    """Where the runtime ZIP is kept while it is downloaded and extracted."""
+    """Where the runtime archive is kept while it is downloaded and extracted."""
     return store / "runtimes" / DOWNLOAD_FOLDER / resource.url.rsplit("/", 1)[-1]
 
 
@@ -383,6 +388,63 @@ def _safe_member(name: str) -> PurePosixPath:
     return pure
 
 
+def _unpack_zip(archive: Path, folder: Path) -> list[str]:
+    files = []
+    with zipfile.ZipFile(archive) as bundle:
+        for info in bundle.infolist():
+            member = _safe_member(info.filename)
+            if info.is_dir():
+                continue
+            target = folder.joinpath(*member.parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with bundle.open(info) as source, target.open("wb") as out:
+                shutil.copyfileobj(source, out)
+            files.append(member.as_posix())
+    return files
+
+
+def _unpack_tar(archive: Path, folder: Path) -> list[str]:
+    """Unpack a macOS/Linux release: drop its single top folder, keep modes and library links.
+
+    Only regular files and links to a file in the same folder are accepted.
+    """
+    files = []
+    links: list[tuple[Path, str]] = []
+    with tarfile.open(archive, "r:gz") as bundle:
+        for info in bundle:
+            member = _safe_member(info.name)
+            if info.isdir():
+                continue
+            if len(member.parts) < 2:
+                raise RuntimeInstallError(f"Unexpected top-level file: {info.name!r}")
+            relative = PurePosixPath(*member.parts[1:])
+            target = folder.joinpath(*relative.parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if info.issym():
+                if (
+                    "/" in info.linkname
+                    or "\\" in info.linkname
+                    or info.linkname in {"", ".", ".."}
+                ):
+                    raise RuntimeInstallError(f"Unsafe link in the runtime archive: {info.name!r}")
+                links.append((target, info.linkname))
+            elif info.isfile():
+                source = bundle.extractfile(info)
+                with source, target.open("wb") as out:
+                    shutil.copyfileobj(source, out)
+                target.chmod(0o755 if info.mode & 0o111 else 0o644)
+            else:
+                raise RuntimeInstallError(f"Unsupported entry in the archive: {info.name!r}")
+            files.append(relative.as_posix())
+    # Links last, so no file is ever written through one.
+    for target, name in links:
+        target.symlink_to(name)
+    for target, _name in links:
+        if not target.is_file():
+            raise RuntimeInstallError(f"Broken link in the runtime archive: {target.name}")
+    return files
+
+
 def extract_runtime_archive(
     archive: Path, resource: Resource, destination: Path, *, now: datetime | None = None
 ) -> list[str]:
@@ -406,20 +468,14 @@ def extract_runtime_archive(
     shutil.rmtree(scratch, ignore_errors=True)
     scratch.mkdir()
     try:
-        files: list[str] = []
         try:
-            with zipfile.ZipFile(archive) as bundle:
-                for info in bundle.infolist():
-                    member = _safe_member(info.filename)
-                    if info.is_dir():
-                        continue
-                    target = scratch.joinpath(*member.parts)
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    with bundle.open(info) as source, target.open("wb") as out:
-                        shutil.copyfileobj(source, out)
-                    files.append(member.as_posix())
-        except zipfile.BadZipFile as exc:
-            raise RuntimeInstallError(f"{archive.name} is not a valid ZIP archive: {exc}") from exc
+            unpack = _unpack_tar if resource.install == "tar.gz" else _unpack_zip
+            files = unpack(archive, scratch)
+        except (zipfile.BadZipFile, tarfile.TarError, EOFError, zlib.error) as exc:
+            kind = (resource.install or "zip").upper()
+            raise RuntimeInstallError(
+                f"{archive.name} is not a valid {kind} archive: {exc}"
+            ) from exc
         if not files:
             raise RuntimeInstallError(f"{archive.name} contains no files")
         files.sort()
@@ -527,11 +583,11 @@ def write_provenance(path: Path, resource: Resource, *, now: datetime | None = N
     target.write_text("\n\n".join(blocks) + "\n", encoding="utf-8")
 
 
-def _toml_string(value: str) -> str:
+def _toml_string(value: str | list[str]) -> str:
     return json.dumps(value)
 
 
-def _set_key(text: str, section: str, key: str, value: str) -> str:
+def _set_key(text: str, section: str, key: str, value: str | list[str]) -> str:
     """Replace ``key = ...`` inside ``[section]``; the template must contain it."""
     pattern = re.compile(
         rf"(^\[{re.escape(section)}\]\s*\n(?:(?!^\[).*\n)*?)(^{re.escape(key)}\s*=.*$)",
@@ -567,6 +623,7 @@ def render_config(template: str, manifest: Manifest, profile: Profile, store: Pa
         ("server", "projector_path", by_kind["projector"].destination),
         ("server", "alias", profile.alias),
         ("server", "state_dir", f"services/{profile.alias}"),
+        ("server", "fallback", list(default_fallback())),
         *(
             ("server.runtimes", backend, runtimes[backend])
             for backend in BACKENDS

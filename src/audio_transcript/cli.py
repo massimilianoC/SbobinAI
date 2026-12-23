@@ -255,7 +255,7 @@ def _make_exporter():
 
 
 def _select_backend(config: AppConfig) -> Selection:
-    """Choose cuda, vulkan or cpu for the configured [server] (runs ``--list-devices``)."""
+    """Choose cuda, metal, vulkan or cpu for the configured [server] (runs ``--list-devices``)."""
     devices = importlib.import_module(".adapters.devices", "audio_transcript")
     if config.server is None:
         raise BackendSelectionError("The configuration has no [server] table")
@@ -578,14 +578,14 @@ def _setup_backends(requested: str | None, config: AppConfig | None) -> tuple[li
         unknown = sorted(set(names) - set(res.BACKENDS))
         if unknown or not names:
             raise ValueError(
-                "--backends must be a comma-separated list of cuda, vulkan, cpu"
+                "--backends must be a comma-separated list of cuda, metal, vulkan, cpu"
                 + (f" (unknown: {', '.join(unknown)})" if unknown else "")
             )
         return [name for name in res.BACKENDS if name in names], "from --backends"
     server = config.server if config is not None else None
     if server is not None and server.backend != "auto":
         return [server.backend], f'from [server].backend = "{server.backend}"'
-    candidates = list(server.fallback) if server is not None else list(res.BACKENDS)
+    candidates = list(server.fallback if server is not None else res.default_fallback())
     chosen = [name for name in res.BACKENDS if name in candidates and name != "cuda"]
     if "cuda" in candidates:
         devices = importlib.import_module(".adapters.devices", "audio_transcript")
@@ -593,7 +593,7 @@ def _setup_backends(requested: str | None, config: AppConfig | None) -> tuple[li
             chosen.insert(0, "cuda")
             return chosen, "automatic: NVIDIA GPU detected"
         return chosen, "automatic: no NVIDIA GPU detected, so CUDA is not installed"
-    return chosen, "from [server].fallback"
+    return chosen, "from [server].fallback" if server is not None else "for this system"
 
 
 def _setup_command(args) -> int:
@@ -967,11 +967,9 @@ def _make_pipeline(config: AppConfig) -> TranscriptionPipeline:
 
 
 def _open_folder(path: Path) -> None:
-    import os
+    from .adapters.desktop_media import open_folder
 
-    opener = getattr(os, "startfile", None)
-    if opener is not None:
-        opener(str(path))
+    open_folder(path)
 
 
 def _wizard_command(args, config: AppConfig) -> int:
@@ -1021,7 +1019,9 @@ def _wizard_command(args, config: AppConfig) -> int:
         config,
         _make_pipeline,
         lock_factory=lambda: ProcessLock(lock_path),
-        open_folder=_open_folder if scripted is None and sys.platform == "win32" else None,
+        open_folder=_open_folder
+        if scripted is None and sys.platform in {"win32", "darwin"}
+        else None,
         scripted=scripted,
         sources=[path.expanduser() for path in args.file] if args.file else None,
         session_factory=lambda queue_size: _open_session(config, "wizard", queue_size),
@@ -1103,6 +1103,7 @@ def main(argv: list[str] | None = None) -> int:
             key: value
             for key, value in vars(args).items()
             if key not in {"command", "config", "file", "limit", "prompt_file", "answers", "json"}
+            and key != "manage_server"
         }
         config_values["prompt"] = prompt_text
         if as_json and command in _RUN_COMMANDS:
@@ -1111,6 +1112,31 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         return _fail(as_json, "config_invalid", str(exc))
 
+    if not getattr(args, "manage_server", False):
+        return _execute(args, command, config, as_json)
+    from .desktop.runtime import managed_runtime
+
+    def warn(message: str) -> None:
+        print(f"WARNING: {message}", file=sys.stderr)
+
+    if config.server is not None and not config.prepare_only:
+        print("Starting the local model server...", file=sys.stderr)
+    # Only a failure to start is a backend error; the command reports its own errors.
+    runtime = managed_runtime(config, warn=warn)
+    try:
+        runtime.__enter__()
+    except KeyboardInterrupt:
+        return _fail(as_json, "interrupted", "interrupted while the model was starting")
+    except Exception as exc:
+        return _fail(as_json, "backend_unavailable", str(exc))
+    try:
+        return _execute(args, command, config, as_json)
+    finally:
+        runtime.__exit__(None, None, None)
+
+
+def _execute(args, command: str, config: AppConfig, as_json: bool) -> int:
+    """Run a command that needs a loaded configuration."""
     if command == "doctor":
         return _doctor(config, as_json)
     if command == "wizard":

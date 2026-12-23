@@ -6,6 +6,36 @@ All notable changes, newest first, in the
 
 ## [Unreleased]
 
+## [2026.12.23-feature] - 2026-12-23
+
+[Release note](releases/2026.12.23-feature.md)
+
+### Added
+- macOS on Apple Silicon: `metal` inference backend, pinned llama.cpp b11389 runtime and
+  default order `metal`, `cpu`. Verified on one M4 Max; see
+  [verification](verification.md#macos-and-metal-2026-12-23).
+- `sbobinai.py`, one entry point for every system: installs what is missing, creates the
+  queue folders and the configuration, checks the result, and starts the guided run, the
+  desktop app or any command. `scripts/transcribe.command` for a double-click on macOS.
+- `--manage-server` for `run`, `watch`, `wizard` and `doctor`: starts the configured
+  llama.cpp server, and stops it at the end on macOS and Linux.
+- `setup` installs `.tar.gz` runtimes: macOS arm64 (Metal), macOS x64 (CPU), Linux x64
+  (Vulkan and CPU). Only the first has been run for real.
+- `monitor` extra (`psutil`): CPU and RAM readings on macOS.
+- AGENTS.md: code map, common changes and verification commands.
+- Roadmap: refine step (subtitle density, corrections), summary and RAG document,
+  playback speed, recordings split into parts.
+
+### Changed
+- `init-config` writes the backend order of the system it runs on.
+- The wizard can open the result folder on macOS.
+- CI also runs on macOS.
+
+### Fixed
+- On macOS and Linux a run started right after another one failed with "Model port is
+  occupied" while the previous connections were closing.
+- The real-window desktop check read the file notes before they were shown.
+
 ## [2026.11.16-critical] - 2026-11-16
 
 [Release note](releases/2026.11.16-critical.md)

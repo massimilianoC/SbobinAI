@@ -566,12 +566,12 @@ def main() -> int:
                         "Rendering preview video" in item[0] and "Encoder" in item[5]
                         for item in phases
                     ), "the GPU card should show encoder use while rendering"
+                check_results(reused=True)  # also waits until every file note is shown
                 notes = window.evaluate_js(
                     "[...document.querySelectorAll('#files-table tr')].filter(r=>r.cells[0].textContent==='video.mp4').map(r=>r.cells[4].textContent).join()"
                 )
                 assert ("NVENC" if nvenc else "CPU (x264)") in notes, notes
                 assert "not checked" not in notes, notes  # the data end of the MP4 was verified
-                check_results(reused=True)
                 # The default selection produces ten files; the page must not scroll with them.
                 rows = window.evaluate_js("document.querySelectorAll('#files-table tr').length")
                 assert rows >= 10, f"expected the ten default files in the table, got {rows}"

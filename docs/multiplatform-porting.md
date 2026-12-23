@@ -2,9 +2,10 @@
 
 **Date:** 2026-10-04  
 **Role:** Research, measured evidence and specification; **partly implemented**  
-**Status:** Windows CUDA, Vulkan and CPU with automatic fallback are implemented
-(2026-10-04, see [implementation status](#implementation-status)); the rest is a
-proposal. Measurements below were taken through the production pipeline on one
+**Status:** Windows CUDA, Vulkan and CPU (2026-10-04) and macOS Metal (2026-12-23) are
+implemented and verified; Linux is implemented but never run. See
+[implementation status](#implementation-status) and [what is missing](#what-is-missing).
+The rest is a proposal. Measurements below were taken through the production pipeline on one
 machine; other hardware classes are evidence-based estimates.  
 **Question (user):** can one configurable package download the right runtime
 for the user's system — NVIDIA, AMD, laptop integrated GPUs (Intel/AMD), Apple
@@ -19,6 +20,7 @@ setup? Fork, alternative runtime, or single package?
 - [Hardware classes and recommended variants](#hardware-classes-and-recommended-variants)
 - [Alternative runtimes](#alternative-runtimes)
 - [Implementation status](#implementation-status)
+- [What is missing](#what-is-missing)
 - [Specification](#specification)
 - [Changes required in the current code](#changes-required-in-the-current-code)
 - [Risks and open questions](#risks-and-open-questions)
@@ -46,7 +48,7 @@ a 12-core desktop CPU), not just a degraded mode.
 | --- | --- | --- |
 | Fork vs single package | Single package with runtime variants selected at setup | High |
 | Default GPU path for non-NVIDIA | **Vulkan** (AMD, Intel Arc, integrated GPUs on Windows/Linux) | High |
-| Apple Silicon | llama.cpp **Metal** build (official macOS arm64 asset); MLX as a later optional backend | Medium–high (not measured here) |
+| Apple Silicon | llama.cpp **Metal** build (official macOS arm64 asset); MLX as a later optional backend | High (measured 2026-12-23, see [verification](verification.md#macos-and-metal-2026-12-23)) |
 | AMD discrete performance option | ROCm/HIP build as an opt-in variant | Medium |
 | Intel performance option | SYCL or OpenVINO build as opt-in variants | Medium |
 | No usable GPU | CPU build; offer the 0.6B model as a faster profile | High (CPU measured) |
@@ -131,22 +133,38 @@ the forward path on Windows. This matters only if an ONNX backend is added.
 
 ## Implementation status
 
-Implemented on 2026-10-04 for **Windows x64 (CUDA, Vulkan, CPU)**. Not implemented:
-other operating systems and backends (ROCm, SYCL, OpenVINO, Metal), `detect`, and the
-acceptance test.
+Implemented on 2026-10-04 for **Windows x64 (CUDA, Vulkan, CPU)** and on 2026-12-23 for
+**macOS arm64 (Metal, CPU)**. Linux x64 (Vulkan, CPU) and macOS x64 (CPU) have pinned
+runtimes but no real run. Not implemented: Linux CUDA, ROCm, SYCL, OpenVINO, `detect`,
+and the acceptance test.
 
 | ID | Status | Where |
 | --- | --- | --- |
 | MP-01 hardware detection | Partial: `nvidia-smi` (setup default) and `llama-server --list-devices` (authoritative, at selection time); no `detect` command, no AMD/Intel/Apple probes | `adapters/devices.py`, `setup --backends` |
 | MP-02 runtime variants | Implemented for Windows: `backend` field, pinned b11389 Vulkan and CPU entries, `setup` extracts the archives (SHA-256, atomic, `runtime-manifest.json`); CUDA keeps its installer | `resources.json`, `application/resources.py` |
 | MP-03 selection policy | Implemented as `[server].backend` / `fallback` (default `auto`: cuda, vulkan, cpu); selection by real device listing instead of vendor guesses; no model-by-memory advice | `application/backend_select.py`, `server-profile`, `doctor` |
-| MP-04 launcher | Windows PowerShell launcher extended (`-Backend`, `-Device`, `-Threads`, per-backend checks and arguments); the cross-platform Python launcher is still open | `scripts/start-llamacpp.ps1`, `scripts/process-input.ps1` |
+| MP-04 launcher | Windows PowerShell launcher extended (`-Backend`, `-Device`, `-Threads`, per-backend checks and arguments); macOS and Linux use a Python launcher that owns the server for one command (`--manage-server`). Windows checkouts still use PowerShell | `scripts/start-llamacpp.ps1`, `desktop/runtime.py` |
 | MP-05 acceptance check | Not implemented (verified by hand: identical transcripts on all three backends) | - |
 | MP-06 reporting | Implemented: `runtime` block (backend, device, device name, fallback flag, threads, tag) in `inference_configuration`, `report.json`, `transcript.json`, `metadata.json`, `run-report.md`, `source.json`, `run.started` and the live header; not part of the fingerprint | `application/pipeline.py`, `reporting.py`, `catalog.py`, `ui/live.py` |
-| MP-07 packaging | Not implemented | - |
+| MP-07 packaging | Partial: one entry point installs into the project folder; no signed bundles | `sbobinai.py`, `scripts/transcribe.command` |
 
 How it behaves, how to force or simulate a backend and the verified environment
 variables are in [runtime setup](runtime-setup.md#inference-backends-and-automatic-fallback).
+
+## What is missing
+
+| Step | macOS | Linux | Windows |
+| --- | --- | --- | --- |
+| Real transcription verified | Done (one machine) | **Missing** | Done |
+| `sbobinai.py` verified | Done | **Missing** | **Missing** |
+| CUDA installed by `setup` | - | **Missing** (Vulkan is used) | Separate PowerShell script |
+| Download and install with one command, without Git | **Missing** | **Missing** | **Missing** |
+| Desktop icon that opens the app | **Missing** | **Missing** | **Missing** |
+| GPU load in the monitor | **Missing** | NVIDIA only | NVIDIA only |
+| Hardware video encoder for the MP4 preview | **Missing** (uses the CPU) | NVIDIA only | NVIDIA only |
+| Signed package | **Missing** | **Missing** | **Missing** |
+
+The packaging steps are planned in the [installer plan](installer-plan.md).
 
 ## Specification
 
@@ -227,7 +245,7 @@ build per OS; portable bundles per OS/arch built by CI (see
 | --- | --- | --- |
 | `scripts/start-llamacpp.ps1` | Requires `ggml-cuda.dll`, NVIDIA in `--list-devices`, `--device CUDA0` | **Done (Windows):** `-Backend`, `-Device`, `-Threads`; per-backend device check; CPU flags (MP-04) |
 | `scripts/install-llamacpp-cuda.ps1` | CUDA assets only | **Done:** `setup` installs the Vulkan and CPU variants from `resources.json`; the CUDA installer stays (MP-02) |
-| `[server]` config | No backend field | **Done for `cuda`, `vulkan`, `cpu`:** `backend`, `fallback`, `[server.runtimes]`, `device`, `threads`; ROCm, SYCL, OpenVINO and Metal remain open |
+| `[server]` config | No backend field | **Done for `cuda`, `vulkan`, `cpu`:** `backend`, `fallback`, `[server.runtimes]`, `device`, `threads`; Metal added 2026-12-23; ROCm, SYCL and OpenVINO remain open |
 | `AGENTS.md` / specification | "CUDA only; CPU or Vulkan does not satisfy acceptance" | Keep for this maintainer deployment profile; public acceptance becomes MP-05 per selected backend |
 | Python pipeline, VAD, outputs | Backend-agnostic | No change |
 | Resource monitor | NVIDIA via `nvidia-smi` | Add `rocm-smi`/sysfs for AMD, `powermetrics`-free macOS fallbacks; show `n/a` otherwise |
@@ -239,7 +257,7 @@ build per OS; portable bundles per OS/arch built by CI (see
 | Audio encoder ops missing on a backend | Slower (CPU fallback via graph splits), rarely wrong output | MP-05 test per installation; record graph splits; prefer Vulkan/Metal builds with known-good results |
 | Vulkan driver quality on some iGPUs | Crashes or slow paths | Automatic CPU fallback offer; keep a CPU variant installed |
 | ROCm support limited to specific AMD GPUs | Install failures | Vulkan default for AMD; ROCm opt-in |
-| Apple Silicon not measured | Unknown speed | Verify on a Mac before announcing; MLX as alternative |
+| Only one Apple chip measured (M4 Max) | Unknown speed on smaller Macs | Collect reports; MLX as alternative |
 | Unified/shared memory pressure on 8–16 GB machines | Swapping | Recommend 0.6B; `parallel_requests = 1`; context 4096 |
 | Different builds produce slightly different text | Version comparability | MP-06 records backend; optional per-backend versions |
 
@@ -276,6 +294,8 @@ This plan fits the one-step installer (D0) and portable bundles (D1) in the
 
 ## Revision record
 
+- **2026-12-23:** macOS Metal implemented and verified on one machine; Linux and Intel Mac
+  runtimes pinned; single entry point `sbobinai.py`; list of missing steps.
 - **2026-10-04 (implementation):** automatic CUDA, Vulkan, CPU backend fallback for
   Windows (MP-02, MP-03, MP-04 partly, MP-06); see
   [implementation status](#implementation-status).

@@ -1,4 +1,4 @@
-"""Inference backend selection (CUDA, Vulkan, CPU) with an explicit, visible fallback.
+"""Inference backend selection (CUDA, Metal, Vulkan, CPU) with an explicit, visible fallback.
 
 Pure logic: the only side effect is reading the runtime folders and one injected probe
 that lists the devices of a runtime (``llama-server --list-devices``; see
@@ -21,9 +21,10 @@ from ..config import ServerConfig
 EXECUTABLES = ("llama-server.exe", "llama-server")
 LIBRARIES = {
     "cuda": ("ggml-cuda.dll", "libggml-cuda.so", "libggml-cuda.dylib"),
+    "metal": ("libggml-metal.dylib",),
     "vulkan": ("ggml-vulkan.dll", "libggml-vulkan.so", "libggml-vulkan.dylib"),
 }
-DEVICE_PREFIX = {"cuda": "CUDA", "vulkan": "Vulkan"}
+DEVICE_PREFIX = {"cuda": "CUDA", "metal": "MTL", "vulkan": "Vulkan"}
 # A Vulkan CPU renderer would be slower than the optimised CPU path.
 SOFTWARE_DEVICE = re.compile(
     r"llvmpipe|lavapipe|swiftshader|software rasterizer|basic render", re.I
@@ -226,7 +227,7 @@ def warning_lines(selection: Selection) -> list[str]:
     if slowdown:
         lines.append(f"  expected speed: {slowdown} (one measurement; hardware differs)")
     lines.append(
-        "  the transcript is unaffected (identical output was measured on all backends); "
+        "  the transcript should be unaffected (CUDA, Vulkan and CPU gave identical output); "
         "see docs/runtime-setup.md to install or force a backend"
     )
     return lines
@@ -268,7 +269,7 @@ def select_backend(
     """Choose the backend for ``server``; raise ``BackendSelectionError`` when none works.
 
     ``backend = "auto"`` walks ``server.fallback`` and takes the first backend whose runtime
-    folder exists and (for cuda and vulkan) lists a real device; ``cpu`` needs only a
+    folder exists and (for the GPU backends) lists a real device; ``cpu`` needs only a
     runtime. A fixed backend is the only candidate: it never falls back.
     """
     candidates = list(server.fallback) if server.backend == "auto" else [server.backend]

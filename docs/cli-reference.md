@@ -21,7 +21,7 @@
 
 ## Description
 
-SbobinAI transcribes long local audio and video recordings on your own NVIDIA GPU: speech detection cuts the audio at pauses, a local model transcribes each chunk, and you get TXT, Markdown, SRT, VTT and JSON plus a run report. Nothing leaves your machine.
+SbobinAI transcribes long local audio and video recordings on your own computer: speech detection cuts the audio at pauses, a local model transcribes each chunk, and you get TXT, Markdown, SRT, VTT and JSON plus a run report. Nothing leaves your machine.
 
 Typical workflow:
 
@@ -140,6 +140,7 @@ Each combination of file and settings is a version. Re-running skips versions th
 | `--model NAME` | Model name: the llama-server alias for llamacpp. Default depends on the backend (qwen2-audio-7b for llamacpp, mock for mock). [default: depends on backend] | `model` |
 | `--base-url URL` | llama.cpp server base URL, for example http://127.0.0.1:8088. [default: http://127.0.0.1:8088] | `base_url` |
 | `--timeout SECONDS` | llama.cpp request timeout in seconds. [default: 180.0] | `timeout` |
+| `--manage-server` | Start the llama.cpp server described in [server] before the command. On macOS and Linux it is stopped at the end; on Windows the shared server keeps running. Without this option a server must already be running. |  |
 
 **Paths**
 
@@ -293,6 +294,7 @@ Use it for a drop folder on a workstation. For one-off batches prefer `run`.
 | `--model NAME` | Model name: the llama-server alias for llamacpp. Default depends on the backend (qwen2-audio-7b for llamacpp, mock for mock). [default: depends on backend] | `model` |
 | `--base-url URL` | llama.cpp server base URL, for example http://127.0.0.1:8088. [default: http://127.0.0.1:8088] | `base_url` |
 | `--timeout SECONDS` | llama.cpp request timeout in seconds. [default: 180.0] | `timeout` |
+| `--manage-server` | Start the llama.cpp server described in [server] before the command. On macOS and Linux it is stopped at the end; on Windows the shared server keeps running. Without this option a server must already be running. |  |
 
 **Paths**
 
@@ -434,6 +436,7 @@ It needs an interactive terminal. For automation pass --answers with a JSON file
 | `--model NAME` | Model name: the llama-server alias for llamacpp. Default depends on the backend (qwen2-audio-7b for llamacpp, mock for mock). [default: depends on backend] | `model` |
 | `--base-url URL` | llama.cpp server base URL, for example http://127.0.0.1:8088. [default: http://127.0.0.1:8088] | `base_url` |
 | `--timeout SECONDS` | llama.cpp request timeout in seconds. [default: 180.0] | `timeout` |
+| `--manage-server` | Start the llama.cpp server described in [server] before the command. On macOS and Linux it is stopped at the end; on Windows the shared server keeps running. Without this option a server must already be running. |  |
 
 **Paths**
 
@@ -580,6 +583,7 @@ Accepts the same options as `run` so you can check exactly the configuration a r
 | `--model NAME` | Model name: the llama-server alias for llamacpp. Default depends on the backend (qwen2-audio-7b for llamacpp, mock for mock). [default: depends on backend] | `model` |
 | `--base-url URL` | llama.cpp server base URL, for example http://127.0.0.1:8088. [default: http://127.0.0.1:8088] | `base_url` |
 | `--timeout SECONDS` | llama.cpp request timeout in seconds. [default: 180.0] | `timeout` |
+| `--manage-server` | Start the llama.cpp server described in [server] before the command. On macOS and Linux it is stopped at the end; on Windows the shared server keeps running. Without this option a server must already be running. |  |
 
 **Paths**
 
@@ -707,7 +711,7 @@ Print the resolved [server] profile as JSON (absolute paths).
 sbobinai server-profile --config PATH [options]
 ```
 
-Loads the configuration and prints the llama.cpp server profile (runtime, model and projector paths, alias, port, context size, slots, GPU layers, base URL) as one JSON object. It also chooses the inference backend: with backend = auto the runtimes are tried in the fallback order (cuda, vulkan, cpu) and the first usable one wins; the result, including why other backends were skipped, is in the selection object. The PowerShell launchers use it; agents can use it to learn how the local server is set up.
+Loads the configuration and prints the llama.cpp server profile (runtime, model and projector paths, alias, port, context size, slots, GPU layers, base URL) as one JSON object. It also chooses the inference backend: with backend = auto the runtimes are tried in the fallback order (cuda, vulkan, cpu; on macOS metal, cpu) and the first usable one wins; the result, including why other backends were skipped, is in the selection object. The PowerShell launchers use it; agents can use it to learn how the local server is set up.
 
 **Output and UI**
 
@@ -816,7 +820,7 @@ Download the pinned resources of a profile into the resource store.
 sbobinai setup [options]
 ```
 
-Prints the plan (files, sizes, status) of a resources.json profile, asks for confirmation, downloads missing or partial files with resume, verifies size and SHA-256 and records provenance. Existing files that do not match are never overwritten. The Vulkan and CPU llama.cpp runtimes are downloaded, verified and extracted by setup itself (runtime-manifest.json and PROVENANCE.txt are written; a verified installation is skipped). The CUDA runtime is large and has its own PowerShell installer; setup prints the exact command. --backends chooses which runtimes are installed.
+Prints the plan (files, sizes, status) of a resources.json profile, asks for confirmation, downloads missing or partial files with resume, verifies size and SHA-256 and records provenance. Existing files that do not match are never overwritten. The Metal, Vulkan and CPU llama.cpp runtimes are downloaded, verified and extracted by setup itself (runtime-manifest.json and PROVENANCE.txt are written; a verified installation is skipped). The Windows CUDA runtime is large and has its own PowerShell installer; setup prints the exact command. --backends chooses which runtimes are installed.
 
 **Output and UI**
 
@@ -828,7 +832,7 @@ Prints the plan (files, sizes, status) of a resources.json profile, asks for con
 
 | Option | Meaning | Config key |
 | --- | --- | --- |
-| `--backends LIST` | Comma-separated runtimes to install: cuda, vulkan, cpu. [default: automatic: vulkan and cpu, plus cuda when nvidia-smi finds a GPU (a fixed [server].backend installs only that one)] |  |
+| `--backends LIST` | Comma-separated runtimes to install: cuda, metal, vulkan, cpu. [default: automatic: metal on Apple Silicon; vulkan and cpu elsewhere, plus cuda on Windows when nvidia-smi finds a GPU (a fixed [server].backend installs only that one)] |  |
 
 **Paths**
 
@@ -1197,7 +1201,7 @@ Settings live in a TOML file given with `--config`: an `[audio_transcript]` tabl
 | `[resources]` | `store` | path | required | file only | no |
 | `[server]` | `runtime_dir` | path | unset (the CUDA folder under the store) | file only | no |
 | `[server]` | `backend` | string | auto | file only | no |
-| `[server]` | `fallback` | list | cuda,vulkan,cpu | file only | no |
+| `[server]` | `fallback` | list | cuda,vulkan,cpu (macOS: metal,cpu) | file only | no |
 | `[server]` | `runtimes` | table | the folders setup installs into | file only | no |
 | `[server]` | `device` | string | unset (first device of the backend) | file only | no |
 | `[server]` | `threads` | integer | physical cores | file only | no |
