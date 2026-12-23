@@ -7,7 +7,7 @@ for actual outcomes. All public documents use generic examples.
 Reading paths:
 
 - **New user:** [README](../README.md) → [desktop guide](desktop.md) →
-  [latest release note](releases/2026.11.16-critical.md).
+  [latest release note](releases/2026.12.23-feature.md).
 - **Coding agent:** [AGENTS.md](../AGENTS.md) (map, commands, rules) → the documents it
   names for the task.
 - **Integrator or agent using the CLI:** [command-line reference](cli-reference.md) →

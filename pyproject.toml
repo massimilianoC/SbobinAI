@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sbobinai"
-version = "2026.11.16"
+version = "2026.12.23"
 description = "Private, local transcription of long audio and video with llama.cpp"
 requires-python = ">=3.11"
 readme = "README.md"

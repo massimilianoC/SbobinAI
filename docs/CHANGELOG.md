@@ -6,6 +6,10 @@ All notable changes, newest first, in the
 
 ## [Unreleased]
 
+## [2026.12.23-feature] - 2026-12-23
+
+[Release note](releases/2026.12.23-feature.md)
+
 ### Added
 - macOS on Apple Silicon: `metal` inference backend, pinned llama.cpp b11389 runtime and
   default order `metal`, `cpu`. Verified on one M4 Max; see

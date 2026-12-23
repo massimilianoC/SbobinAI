@@ -5,9 +5,9 @@
 > Linux, AMD and Intel GPUs are untested. There is no graphical installer yet: one
 > Python command sets everything up. Details in [Support status](#support-status).
 >
-> **Latest release: [2026.11.16-critical](docs/releases/2026.11.16-critical.md)**:
-> the desktop app now starts the model from a cold start without hanging, and
-> shows a live map of the run. See [What's new](#whats-new).
+> **Latest release: [2026.12.23-feature](docs/releases/2026.12.23-feature.md)**:
+> runs on Macs with Apple Silicon, and one command installs and starts it. See
+> [What's new](#whats-new).
 
 ![SbobinAI desktop preview: results screen of a real run, with the verified files](docs/images/step-5-results.png)
 
@@ -108,7 +108,7 @@ For a quick check on a long file, run `.\scripts\transcribe.cmd -MaxDuration 120
 
 ## What's new
 
-**Unreleased** (on `main` after 2026.11.16)
+**[2026.12.23-feature](docs/releases/2026.12.23-feature.md)**
 
 - **macOS on Apple Silicon** through llama.cpp Metal, for the command line and the
   desktop app (beta).
@@ -524,7 +524,7 @@ Your own data is never tracked: `config.local.toml`, and the `input/`, `process/
 ## Releases and versioning
 
 Releases are named after their date plus one word about them, for example
-`2026.11.16-critical`; `sbobinai --version` prints the date. Each release has a
+`2026.12.23-feature`; `sbobinai --version` prints the date. Each release has a
 short [release note](docs/releases/README.md).
 
 ## Development
