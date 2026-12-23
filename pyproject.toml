@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sbobinai"
 version = "2026.11.16"
-description = "Private, local transcription of long audio and video on an NVIDIA GPU"
+description = "Private, local transcription of long audio and video with llama.cpp"
 requires-python = ">=3.11"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -18,6 +18,7 @@ classifiers = [
     "Environment :: Win32 (MS Windows)",
     "Intended Audience :: End Users/Desktop",
     "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS :: MacOS X",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Topic :: Multimedia :: Sound/Audio :: Speech",
@@ -38,6 +39,7 @@ sbobinai-desktop = "audio_transcript.desktop.__main__:main"
 dev = ["ruff>=0.13,<1"]
 vad = ["onnxruntime>=1.20", "numpy>=1.26"]
 desktop = ["pywebview>=6.2,<7"]
+monitor = ["psutil>=6"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

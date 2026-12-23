@@ -221,7 +221,7 @@ _SERVER_DEFAULTS = {
     "runtime_dir": "unset (the CUDA folder under the store)",
     "gpu_layers": "unset",
     "backend": "auto",
-    "fallback": "cuda,vulkan,cpu",
+    "fallback": "cuda,vulkan,cpu (macOS: metal,cpu)",
     "runtimes": "the folders setup installs into",
     "device": "unset (first device of the backend)",
     "threads": "physical cores",

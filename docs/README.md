@@ -8,7 +8,9 @@ Reading paths:
 
 - **New user:** [README](../README.md) → [desktop guide](desktop.md) →
   [latest release note](releases/2026.11.16-critical.md).
-- **Integrator or agent:** [command-line reference](cli-reference.md) →
+- **Coding agent:** [AGENTS.md](../AGENTS.md) (map, commands, rules) → the documents it
+  names for the task.
+- **Integrator or agent using the CLI:** [command-line reference](cli-reference.md) →
   [run events](events.md) → [agent manifest](../skills/sbobinai/SKILL.md).
 - **Contributor:** [specification](specification.md) → [architecture](architecture.md)
   → [verification](verification.md) → [contributing](../.github/CONTRIBUTING.md).
@@ -25,12 +27,12 @@ Reading paths:
 | [Run events and monitoring](events.md) | Event schema and files | Live console modes, `events.jsonl`, `status.json`, resource monitor and the web UI/SSE design notes. |
 | [Verification](verification.md) | Dated execution evidence | Automated checks, real audio preparation and inference status. |
 | [Licensing review](licensing-review.md) | Third-party license audit | What can be sold, what must be credited, FFmpeg/CUDA/ownership caveats. |
-| [Multiplatform porting](multiplatform-porting.md) | Research, spec; Windows backends implemented | CUDA/Vulkan/CPU measurements, AMD, Intel, Apple Silicon variants, runtime selection spec. |
+| [Multiplatform porting](multiplatform-porting.md) | Status, missing steps, spec | What works on Windows, macOS and Linux, what is missing, measurements and runtime selection. |
 | [Distribution design](distribution-design.md) | Proposal; desktop subset implemented | Portable package, first-run downloads, HTTP API, storage, UI and cloud options; [guided desktop workflow review](distribution-design.md#guided-desktop-workflow-review), GUI-01–GUI-06. |
-| [Guided desktop app](desktop.md) | Windows preview guide | Five-step pywebview app plus optional review playback, queue/import, automatic waveform/range, selected transcript/report/audio/MP4-preview deliveries, verified intermediate ZIP, origin-based retention, live progress map, close confirmation and installer boundary. |
+| [Guided desktop app](desktop.md) | Preview guide (Windows, macOS) | Five-step pywebview app plus optional review playback, queue/import, automatic waveform/range, selected transcript/report/audio/MP4-preview deliveries, verified intermediate ZIP, origin-based retention, live progress map, close confirmation and installer boundary. |
 | [Desktop screenshots](images/) | README images | Five screenshots of one real desktop run (steps 1, 3, 4, 5, 6); transcript text and sensitive picture details are blurred. |
 | [Installer plan](installer-plan.md) | Proposal, not implemented | Single operational plan for Windows, macOS and Linux installers: package contents and sizes, hardware validation, first-run wizard, phases, effort and open decisions. |
-| [Roadmap ideas](roadmap.md) | Proposals only | Chunk length range, a settings screen and an optional summary step with a separate text model. Nothing here is implemented. |
+| [Roadmap ideas](roadmap.md) | Proposals only | Refine step (subtitle density, corrections, summary and RAG document with a separate text model), review playback speed, multi-part recordings, chunk length range and a settings screen. Nothing here is implemented. |
 | [Contributor instructions](../AGENTS.md) | Shared agent policy | Development, privacy, documentation and collaboration rules. |
 | [Release notes](releases/README.md) | One note per release | What each release means for users and how versions are named. |
 | [Changelog](CHANGELOG.md) | Itemised history | Every notable change by release (Keep a Changelog). |

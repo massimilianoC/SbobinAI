@@ -512,8 +512,33 @@ inference; numbers and observations only, no transcript text.
   heartbeat ignoring resource samples and the checkpoint text preview; full suite
   and `scripts/check-desktop-ui.py` (now also with the latest-lines box visible)
   pass at 1100x830.
-- **Not verified:** the Linux/macOS desktop and a stall long enough to turn the
+- **Not verified:** the Linux/macOS desktop (macOS was checked later, see
+  [below](#macos-and-metal-2026-12-23)) and a stall long enough to turn the
   heartbeat red in a real run.
+
+## macOS and Metal (2026-12-23)
+
+One machine: Apple M4 Max, 36 GB unified memory, macOS 27, FFmpeg 9.1, llama.cpp b11389
+(official macOS arm64 build), Qwen3-ASR-1.7B Q8_0 with the bf16 projector. The startup
+log placed the model (29/29 layers) and the audio encoder on `MTL0`.
+
+| Check | Result |
+| --- | --- |
+| 2 h 5 min recording, two parallel requests | 581/581 chunks. Interrupted after 444 chunks and resumed; 173 s + 42 s, preparation included |
+| Same recording against the earlier CUDA transcript, same settings | Same 581 segments; 547 with identical words; 49 of 15,286 words different (0.32 %) |
+| Two short recordings (85 s and 222 s) against CUDA | 1 of 55 and 1 of 451 words different |
+| 57-minute meeting from the desktop app | 293/293 chunks, 1 min 45 s in total |
+| 16.5 minutes of synthetic speech, one request at a time | 73/73 chunks, 48 s |
+| CPU backend, 60 s of synthetic speech | Completed about 7x slower than Metal; the text differed slightly from Metal |
+| `sbobinai.py install` started by the system Python 3.9 | New environment through uv, runtime and detector downloaded and verified, `doctor` passed. The model files were already present |
+| `scripts/check-desktop-ui.py` | Passed twice in a real window, with mock transcription |
+
+Metal output is therefore very close to CUDA but **not identical**. The differences were
+counted, not judged: this is no word-error rate. A fourth recording was left out because
+only its FLAC copy remained, so the input was not the same.
+
+**Not verified:** other Apple chips, Intel Macs, any real Linux run, `sbobinai.py` on
+Windows, a first installation on a clean Mac, GPU readings on macOS.
 
 ## Limits and follow-up
 

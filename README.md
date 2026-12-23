@@ -1,9 +1,9 @@
 # SbobinAI
 
-> **Status: open source, alpha. Expect changes.** The only verified path is
-> **Windows 11 + an NVIDIA GPU (CUDA)**; Vulkan and CPU fallbacks are beta, and
-> Linux, macOS, AMD and Intel GPUs are untested. There is no installer yet: you
-> set it up with the commands below. Details in [Support status](#support-status).
+> **Status: open source, alpha. Expect changes.** The most tested path is
+> **Windows 11 + an NVIDIA GPU (CUDA)**. **macOS on Apple Silicon (Metal)** is beta;
+> Linux, AMD and Intel GPUs are untested. There is no graphical installer yet: one
+> Python command sets everything up. Details in [Support status](#support-status).
 >
 > **Latest release: [2026.11.16-critical](docs/releases/2026.11.16-critical.md)**:
 > the desktop app now starts the model from a cold start without hanging, and
@@ -21,7 +21,7 @@
 *From the Italian* sbobinare *— to transcribe a recorded lecture or meeting.*
 
 Local, private transcription of long audio and video recordings on your own
-computer, fastest on an NVIDIA GPU (with automatic Vulkan and CPU fallback). Drop a
+computer, on an NVIDIA GPU or Apple Silicon (with automatic slower fallbacks). Drop a
 file into a folder, run one command, get a clean transcript (TXT, Markdown, SRT,
 VTT, JSON) plus a readable run report.
 
@@ -29,10 +29,10 @@ VTT, JSON) plus a readable run report.
   natural pauses into chunks of at most 15 seconds; silence never reaches the
   model, so it cannot invent text there.
 - **Fast and light.** Default model: [Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B)
-  (Q8_0 GGUF) on a local [llama.cpp](https://github.com/ggml-org/llama.cpp) CUDA
-  server. A 2-hour talk took about 4–5 minutes and about 4 GB of VRAM on a recent
-  NVIDIA GPU (one measurement; it varies with the hardware).
-- **Desktop app (preview, Windows).** A guided window: pick a recording, set language and
+  (Q8_0 GGUF) on a local [llama.cpp](https://github.com/ggml-org/llama.cpp)
+  server. A 2-hour talk took about 4–5 minutes on a recent NVIDIA GPU and about 4 on
+  an Apple M4 Max, with about 4 GB of GPU memory (one measurement each).
+- **Desktop app (preview).** A guided window: pick a recording, set language and
   context, trim the interval on a waveform, choose the outputs (text, subtitles, JSON,
   reports, MP3 or FLAC, an optional 720p MP4 preview), and follow the run on a live map
   of the recording: measured progress while the audio is prepared, then every chunk
@@ -49,11 +49,23 @@ VTT, JSON) plus a readable run report.
 
 ## Quick start
 
-**Install** (Windows + NVIDIA GPU, about 4 GB of downloads), either way:
+**macOS on Apple Silicon** (about 2.8 GB of downloads, asked first):
+
+```sh
+git clone https://github.com/massimilianoC/SbobinAI.git && cd SbobinAI
+python3 sbobinai.py
+```
+
+It installs what is missing and starts a guided transcription; put recordings in the
+`input` folder it creates. For the desktop app use `python3 sbobinai.py desktop`. Details
+in [Installation](#installation).
+
+**Windows + NVIDIA GPU** (about 4 GB of downloads), either way:
 
 - **Let an AI coding agent do it.** Install [Claude Code](https://claude.com/claude-code)
   (or another coding agent that can run commands), open a terminal in an empty
-  folder, start it (`claude`) and paste:
+  folder, start it (`claude`) and paste (on a Mac, name a folder there instead of
+  `D:\ai-models`):
 
   ```text
   Clone https://github.com/massimilianoC/SbobinAI and install it on this PC by
@@ -68,7 +80,7 @@ VTT, JSON) plus a readable run report.
   private files never committed). Check its commands before approving them.
 - **Do it yourself** with the commands in [Installation](#installation-windows--nvidia).
 
-**Transcribe:** copy a recording into `input`, double-click `scripts\transcribe.cmd`,
+**Transcribe on Windows:** copy a recording into `input`, double-click `scripts\transcribe.cmd`,
 answer the questions, read the result in `output\<file>-<id>\<version>\transcript.txt`.
 For a quick check on a long file, run `.\scripts\transcribe.cmd -MaxDuration 120 -NoArchive -Label quick`
 (first 2 minutes only, the file stays in `input`).
@@ -80,12 +92,14 @@ For a quick check on a long file, run `.\scripts\transcribe.cmd -MaxDuration 120
 - [How it works](#how-it-works)
 - [Support status](#support-status)
 - [Requirements](#requirements)
+- [Installation](#installation)
 - [Installation (Windows + NVIDIA)](#installation-windows--nvidia)
 - [Transcribe a file](#transcribe-a-file)
 - [Where the results are](#where-the-results-are)
 - [Configuration](#configuration)
 - [Command-line reference](#command-line-reference)
 - [Troubleshooting](#troubleshooting)
+- [For AI coding agents](#for-ai-coding-agents)
 - [Repository layout](#repository-layout)
 - [Documentation](#documentation)
 - [Releases and versioning](#releases-and-versioning)
@@ -93,6 +107,15 @@ For a quick check on a long file, run `.\scripts\transcribe.cmd -MaxDuration 120
 - [License](#license)
 
 ## What's new
+
+**Unreleased** (on `main` after 2026.11.16)
+
+- **macOS on Apple Silicon** through llama.cpp Metal, for the command line and the
+  desktop app (beta).
+- **One entry point for every system**, `sbobinai.py`: it installs what is missing,
+  creates the folders, checks the result and starts a guided run or the desktop app.
+- `--manage-server` starts the model for `run`, `watch`, `wizard` and `doctor`, so
+  macOS and Linux no longer need the PowerShell launchers.
 
 **[2026.11.16-critical](docs/releases/2026.11.16-critical.md)** (update recommended
 for desktop users)
@@ -113,7 +136,7 @@ Earlier releases: [all release notes](docs/releases/README.md) ·
 
 ```text
 input/<file>  ->  FFmpeg (16 kHz mono)  ->  Silero VAD (CPU): speech chunks <= 15 s
-              ->  llama.cpp server (CUDA) + Qwen3-ASR, one or two chunks at a time
+              ->  llama.cpp server (CUDA, Metal, ...) + Qwen3-ASR, one or two chunks at a time
               ->  output/<source>/<version>/ transcript.* + report.json + run-report.md
               ->  input file archived to processed/<source>/
 ```
@@ -124,8 +147,7 @@ The Python application uses only the standard library at its core (VAD needs
 ## Support status
 
 What has actually been run on real recordings, and what has not. Automated
-tests (no model, no GPU) pass on Windows and Linux with Python 3.11 and 3.14 for
-everything below; this table is about real use.
+tests (no model, no GPU) run on Windows, Linux and macOS with Python 3.11 and 3.14; this table is about real use.
 
 | Level | Meaning |
 | --- | --- |
@@ -154,10 +176,12 @@ everything below; this table is about real use.
 | First-time install on a new PC, manual or by an AI coding agent | **Untested** | The steps are documented but have not yet been run on a clean machine. Reports welcome. |
 | Windows 10, other NVIDIA GPUs, GPUs with less VRAM | **Untested** | Expected to work (needs about 4 GB of free VRAM and a current driver). |
 | AMD and Intel GPUs (Vulkan) on Windows | **Untested** | The automatic fallback should pick them; never run. |
-| Linux (any backend) | **Untested** | Python code and tests run on Linux in CI, but the launchers are PowerShell scripts and no real transcription has been done. |
-| macOS / Apple Silicon (Metal) | **Untested** | Not wired up; see [multiplatform porting](docs/multiplatform-porting.md). |
+| Linux x64 (Vulkan, CPU) | **Untested** | `sbobinai.py` and `setup` support it and the tests run in CI, but no real transcription has been done. There is no pinned Linux CUDA runtime yet: NVIDIA cards use Vulkan. |
+| `sbobinai.py` on Windows | **Untested** | Verified on macOS only. On Windows use the [step-by-step installation](#installation-windows--nvidia), which also installs CUDA. |
+| macOS 27 + Apple Silicon (Metal) | **Beta** | One machine (M4 Max, 36 GB). A 2-hour recording: 581/581 chunks, 547 with the same words as the earlier CUDA run, 0.32 % of words different; about 3 min 35 s in total (interrupted once and resumed). A 57-minute meeting took 1 min 45 s. Other Apple chips not tested. See [verification](docs/verification.md#macos-and-metal-2026-12-23). |
+| Intel Mac (CPU only) | **Untested** | `setup` installs the pinned CPU runtime; never run. |
 | Qwen3-ASR bf16 profile | **Untested** in production | Measured once on 10 minutes (same text as Q8_0); not used for full runs. |
-| Desktop GUI and interval selection | **Beta** | Five-step single-file pywebview preview plus an optional review step with live subtitles; start/end handles, automatic background waveform, live map of preparation and chunks, close confirmation, optional 720p MP4 preview and exact result folder. Driven through the real window on one machine: a 17-minute recording (CUDA, NVENC MP4 preview, review playback), a 2 h 10 min recording from a cold model start (533 chunks in under 5 minutes) and a 7-minute interval with the live map; plus a generated-audio GUI check. UI currently English; standalone bundles and other-platform acceptance pending. See [desktop guide](docs/desktop.md). |
+| Desktop GUI and interval selection | **Beta** | Five-step single-file pywebview preview plus an optional review step with live subtitles; start/end handles, automatic background waveform, live map of preparation and chunks, close confirmation, optional 720p MP4 preview and exact result folder. Driven through the real window on one machine: a 17-minute recording (CUDA, NVENC MP4 preview, review playback), a 2 h 10 min recording from a cold model start (533 chunks in under 5 minutes) and a 7-minute interval with the live map; plus a generated-audio GUI check. On macOS the automated real-window check passes with simulated transcription, and one real 57-minute meeting was transcribed. UI currently English; standalone bundles pending. See [desktop guide](docs/desktop.md). |
 | HTTP API, browser UI, portable installer, speaker identification, word-level timestamps, a measured word error rate, a reviewed-and-corrected transcript as a separate derived stage, desktop batch, cancelling a desktop run without closing the window | **Planned** | See the [distribution design](docs/distribution-design.md) and the [installer plan](docs/installer-plan.md). CLI intervals use `--start-seconds` plus `--max-duration`. |
 
 If you run SbobinAI on an untested setup, please open an
@@ -169,17 +193,55 @@ looked right.
 
 | Component | Requirement |
 | --- | --- |
-| OS | Windows 10/11 x64 (Linux/macOS planned) |
-| GPU | NVIDIA recommended (6 GB VRAM or more, current driver; the CUDA 13.x runtime is downloaded). Without one the run falls back automatically to Vulkan (any GPU with a Vulkan driver, about 2x slower) or the CPU (about 9x slower), with a clear warning; transcripts were identical on all three |
-| Python | 3.11 or newer |
+| OS | Windows 10/11 x64, macOS on Apple Silicon (beta); Linux x64 and Intel Macs untested |
+| GPU | Apple Silicon: built in, uses Metal. PC: NVIDIA recommended (6 GB VRAM or more, current driver; the CUDA 13.x runtime is downloaded). Without one the run falls back automatically to Vulkan (any GPU with a Vulkan driver, about 2x slower) or the CPU (about 9x slower), with a clear warning; transcripts were identical on those three |
+| Python | 3.11 or newer (on macOS and Linux `sbobinai.py` can fetch it through [uv](https://docs.astral.sh/uv/) when uv is installed) |
 | Disk | ~4 GB for runtime and models, plus space for your recordings |
 | Network | Only during setup, to download the runtime and model files |
 
-Download sizes (Windows, default profile): llama.cpp CUDA runtime
+Download sizes (default profile). macOS: Metal runtime ~12 MB. Windows: llama.cpp CUDA runtime
 ~575 MB (only when an NVIDIA GPU is detected), Vulkan runtime ~33 MB, CPU runtime
 ~19 MB, Qwen3-ASR-1.7B Q8_0 + audio projector ~2.8 GB, Silero VAD 2.3 MB,
 FFmpeg ~100 MB. All files are pinned to exact versions and verified by SHA-256
 (see [`config/resources.json`](config/resources.json)).
+
+## Installation
+
+For **macOS on Apple Silicon**; the same commands are meant for Linux (untested). On
+Windows follow [the next section](#installation-windows--nvidia).
+
+```sh
+git clone https://github.com/massimilianoC/SbobinAI.git
+cd SbobinAI
+python3 sbobinai.py install
+```
+
+The command can be repeated safely; finished steps are skipped. It:
+
+1. creates `.venv` with the Python packages;
+2. checks FFmpeg (on macOS it offers to install it with [Homebrew](https://brew.sh); on
+   Linux it prints the command);
+3. creates `input`, `output`, `process`, `processed` and `config.local.toml`;
+4. shows the download plan, about 2.8 GB, **asks for confirmation**, and verifies every
+   file by SHA-256;
+5. starts the model once and runs `doctor`.
+
+Everything stays inside the project folder and is ignored by Git. Models go to
+`models/`; use `install --store DIR` for another folder and `install --yes` to skip the
+questions. To uninstall, move your results elsewhere and delete the project folder.
+
+Then:
+
+| Command | What it does |
+| --- | --- |
+| `python3 sbobinai.py` | Guided transcription in the terminal |
+| `python3 sbobinai.py desktop` | Desktop app (the first time it installs the window toolkit) |
+| `python3 sbobinai.py run --language it` | Unattended: transcribe everything in `input` |
+| `python3 sbobinai.py doctor` | Start the model and check every component |
+| `python3 sbobinai.py help` | Every other command |
+
+On macOS you can also double-click `scripts/transcribe.command`. The model server runs
+only while a command needs it.
 
 ## Installation (Windows + NVIDIA)
 
@@ -237,8 +299,8 @@ It guides you through six screens: queue/import, language/context,
 start/end selection with an automatic waveform and retention, recap/live progress,
 results, and an optional review that plays the recording with live subtitles.
 It processes one file at a time and opens the exact result folder.
-The UI is currently in English and tested on Windows only; Linux/macOS and standalone
-bundles are pending. See the [desktop guide](docs/desktop.md).
+On macOS run `python3 sbobinai.py desktop` instead.
+The UI is currently in English; standalone bundles are pending. See the [desktop guide](docs/desktop.md).
 
 In desktop step 3, select the desired transcript/report formats and optional MP3,
 FLAC audio or a 720p MP4 preview of a video (a small preview render, not a
@@ -254,7 +316,8 @@ closing the window during a run asks for confirmation first.
 1. Copy one or more audio/video files into the `input` folder (create it in the
    repository folder if it does not exist yet; the first run also creates it)
    (`mp4`, `mkv`, `mov`, `mp3`, `wav`, `m4a`, `flac`, `ogg`, `webm`, …).
-2. Double-click **`scripts\transcribe.cmd`** (or run `.\scripts\transcribe.cmd` in a terminal from the repository folder).
+2. Windows: double-click **`scripts\transcribe.cmd`** (or run `.\scripts\transcribe.cmd` in a terminal from the repository folder).
+   macOS and Linux: run `python3 sbobinai.py`.
 3. Answer the questions (press Enter to keep the value in brackets). They are
    asked in your system language when it is English, Italian, Spanish, French,
    German or Portuguese, and in English otherwise; choose another with
@@ -290,7 +353,8 @@ Execution: chunks ok=581 no_speech=0 failed=0, inference 203.9s, concurrency 1.9
 Timings: total 4 min 25 s | preparation 1 min 01 s | inference 3 min 24 s | export 48 ms
 ```
 
-Useful variants:
+Useful variants (Windows; elsewhere use `python3 sbobinai.py run ...` with the options of
+`sbobinai help run`):
 
 ```powershell
 .\scripts\transcribe-batch.cmd                                     # unattended: use config.local.toml settings, no questions
@@ -331,7 +395,7 @@ events. Pipes, CI and logs get the plain status lines instead.
 Every run also writes `process/runs/<run-id>/events.jsonl` (all events),
 `status.json` (latest snapshot, for polling) and `process/runs/latest.json`; each
 version keeps its own `events.jsonl`. GPU numbers come from `nvidia-smi` and are
-system-wide. See [run events and monitoring](docs/events.md).
+system-wide; on macOS only CPU and RAM are shown. See [run events and monitoring](docs/events.md).
 
 ## Where the results are
 
@@ -409,18 +473,27 @@ is also installed as `audio-transcript` and `cli-anything-sbobinai`.
 | --- | --- |
 | `doctor` says the model is not loaded | Run `.\scripts\transcribe.cmd` (it starts the server) or check `[server]` in `config.local.toml`. |
 | "Port 8088 is already occupied" | Another program uses the port. Stop it or change `port` and `base_url`. |
+| "Model port 8088 is occupied" (macOS, Linux) | Another SbobinAI command or program uses the port. Wait for it or stop it, or change `port` and `base_url`. |
+| "FFmpeg is required" | Run the command it prints, then the same `sbobinai.py` command again. |
 | Yellow "GPU backend fallback" warning | CUDA was not usable, so Vulkan or the CPU runs instead (slower, same transcript). Update the NVIDIA driver, check `nvidia-smi`, or see [runtime setup](docs/runtime-setup.md#inference-backends-and-automatic-fallback). |
 | "backend = cuda is not usable" | `[server].backend` is fixed and never falls back; fix the runtime/driver or set `backend = "auto"`. |
 | Job ends `incomplete` | Open `output/<source>/<version>/intermediate/run-report.md`; re-run to retry the gaps. |
 | Names or jargon misrecognized | Add them as context (`prompt`), which creates a new version to compare. |
 | File stays in `input` after success | Read `archive_warning` in `process/<source>/<version>/metadata.json`. |
 
+## For AI coding agents
+
+Read [AGENTS.md](AGENTS.md) first: it has a map of the code, the commands to run, how to
+verify a change and the privacy rules. To *use* the tool rather than change it, read the
+[agent manifest](skills/sbobinai/SKILL.md); every command accepts `--json`.
+
 ## Repository layout
 
 | Path | Content |
 | --- | --- |
-| `desktop.cmd` | Launcher of the desktop preview (the only launcher in the root) |
-| `scripts/` | `transcribe.cmd` (guided run), `transcribe-batch.cmd` (unattended), PowerShell installers and helpers |
+| `sbobinai.py` | Single entry point: install, guided run, desktop app, any command |
+| `desktop.cmd` | Windows launcher of the desktop preview |
+| `scripts/` | `transcribe.cmd` and `transcribe.command` (guided run on Windows and macOS), `transcribe-batch.cmd` (unattended), PowerShell installers and helpers |
 | `config/` | `config.example.toml` (template) and `resources.json` (pinned downloads) |
 | `src/audio_transcript/` | The Python package (CLI, pipeline, adapters, desktop UI) |
 | `tests/` | Automated tests and `TEST.md` |
@@ -463,6 +536,7 @@ short [release note](docs/releases/README.md).
 .\.venv\Scripts\python.exe -m ruff format --check src tests scripts
 ```
 
+On macOS and Linux use `.venv/bin/python` (after `pip install -e '.[dev,vad]'`).
 Tests need no network, model weights or private media. See
 [CONTRIBUTING.md](.github/CONTRIBUTING.md) before opening a pull request, and
 [AGENTS.md](AGENTS.md) for the project rules followed by AI coding agents.

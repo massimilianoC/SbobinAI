@@ -1,4 +1,4 @@
-"""Desktop model lifecycle. Windows reuses the established ownership-safe launcher."""
+"""Model server lifecycle (desktop app and --manage-server). Windows reuses the established ownership-safe launcher."""
 
 from __future__ import annotations
 
@@ -58,8 +58,27 @@ def run_launcher(args: list[str], logs: Path, timeout: float = 660) -> tuple[int
     return returncode, path.read_text(encoding="utf-8", errors="replace")
 
 
+def port_available(port: int) -> bool:
+    """True when nothing listens on the loopback port and it can be bound."""
+    with socket.socket() as client:
+        client.settimeout(1)
+        if client.connect_ex(("127.0.0.1", port)) == 0:
+            return False
+    with socket.socket() as probe:
+        if os.name != "nt":
+            # Connections of a server that just stopped linger in TIME_WAIT for a while;
+            # without this a second run right after the first would see a busy port.
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
 @contextmanager
-def managed_runtime(config):
+def managed_runtime(config, warn=None):
+    """Run the configured server around a block; ``warn(text)`` receives a fallback notice."""
     if config.backend != "llamacpp" or config.server is None or config.prepare_only:
         yield None
         return
@@ -68,7 +87,9 @@ def managed_runtime(config):
     if (endpoint.port or (443 if endpoint.scheme == "https" else 80)) != server.port:
         raise ValueError("base_url and the configured model server must use the same port")
     selection = cli._select_backend(config)
-    if selection.warning:
+    if selection.warning and warn is not None:
+        warn(selection.warning)
+    elif selection.warning:
         print(json.dumps({"type": "warning", "data": {"message": selection.warning}}), flush=True)
     launcher = Path(__file__).resolve().parents[3] / "scripts" / "start-llamacpp.ps1"
     if os.name == "nt" and launcher.is_file():
@@ -117,13 +138,10 @@ def managed_runtime(config):
         return
     # Installed packages and other systems use a child owned only by this worker.
     # Refuse occupied ports rather than adopting or terminating unknown services.
-    with socket.socket() as probe:
-        try:
-            probe.bind(("127.0.0.1", server.port))
-        except OSError as exc:
-            raise RuntimeError(
-                "Model port is occupied. Stop the existing server or choose another port."
-            ) from exc
+    if not port_available(server.port):
+        raise RuntimeError(
+            f"Model port {server.port} is occupied. Stop the existing server or choose another port."
+        )
     executable = find_executable(selection.runtime_dir)
     if executable is None:
         raise RuntimeError("The configured llama-server executable is missing")

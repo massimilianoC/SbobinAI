@@ -8,7 +8,10 @@ import contextlib
 import hashlib
 import io
 import json
+import os
+import tarfile
 import tempfile
+import tomllib
 import unittest
 import zipfile
 from pathlib import Path
@@ -293,12 +296,28 @@ class ServerConfigBackendTests(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
         self.store = self.tmp / "store"
 
-    def load(self, extra: str = "", *, runtime: str | None = 'runtime_dir = "rt/cuda"\n'):
+    def load(
+        self,
+        extra: str = "",
+        *,
+        runtime: str | None = 'runtime_dir = "rt/cuda"\n',
+        platform: str = "win32",
+    ):
         text = SERVER_TABLES.format(store=self.store.as_posix())
         text = text.replace("[server]\n", "[server]\n" + (runtime or ""), 1) + extra
         path = self.tmp / "config.toml"
         path.write_text(text, encoding="utf-8")
-        return load_config(path)
+        with patch("audio_transcript.config.sys.platform", platform):
+            return load_config(path)
+
+    def test_macos_defaults_to_metal_then_cpu(self):
+        server = self.load(platform="darwin").server
+        self.assertEqual(server.fallback, ("metal", "cpu"))
+        self.assertEqual(
+            server.runtimes["metal"], (self.store / DEFAULT_RUNTIME_FOLDERS["metal"]).resolve()
+        )
+        fixed = self.load('backend = "metal"\ndevice = "MTL0"\n').server
+        self.assertEqual((fixed.backend, fixed.device), ("metal", "MTL0"))
 
     def test_runtime_dir_only_stays_the_cuda_runtime(self):
         server = self.load().server
@@ -327,7 +346,7 @@ class ServerConfigBackendTests(unittest.TestCase):
 
     def test_invalid_backend_settings_have_actionable_errors(self):
         cases = {
-            'backend = "metal"\n': "backend must be",
+            'backend = "rocm"\n': "backend must be",
             "fallback = []\n": "fallback must be",
             'fallback = ["cuda", "cuda"]\n': "distinct",
             'fallback = ["gpu"]\n': "fallback must be",
@@ -360,19 +379,17 @@ class ServerConfigBackendTests(unittest.TestCase):
 
     def test_default_runtime_folders_match_the_manifest(self):
         manifest = res.load_manifest(ROOT / "config" / "resources.json")
-        destinations = {
-            r.backend: r.destination
-            for r in manifest.resources.values()
-            if r.kind == "runtime" and r.backend
-        }
-        self.assertEqual(destinations["vulkan"], DEFAULT_RUNTIME_FOLDERS["vulkan"])
-        self.assertEqual(destinations["cpu"], DEFAULT_RUNTIME_FOLDERS["cpu"])
-        self.assertEqual(destinations["cuda"], DEFAULT_RUNTIME_FOLDERS["cuda"])
+        for resource in manifest.resources.values():
+            if resource.kind == "runtime":
+                with self.subTest(resource.id):
+                    self.assertEqual(
+                        resource.destination, DEFAULT_RUNTIME_FOLDERS[resource.backend]
+                    )
 
     def test_example_config_describes_the_backends(self):
         config = load_config(ROOT / "config" / "config.example.toml")
         self.assertEqual(config.server.backend, "auto")
-        self.assertEqual(set(config.server.runtimes), {"cuda", "vulkan", "cpu"})
+        self.assertEqual(set(config.server.runtimes), {"cuda", "metal", "vulkan", "cpu"})
 
     def test_backend_keys_are_not_part_of_the_job_fingerprint(self):
         def fingerprint(extra: str) -> str:
@@ -381,6 +398,14 @@ class ServerConfigBackendTests(unittest.TestCase):
         reference = fingerprint("")
         self.assertEqual(reference, fingerprint('backend = "cpu"\nthreads = 3\n'))
         self.assertEqual(reference, fingerprint('backend = "vulkan"\ndevice = "Vulkan1"\n'))
+
+
+def use_backend_order(test: unittest.TestCase, *order: str) -> None:
+    """Make the default backend order independent of the system running the tests."""
+    for module in ("config", "application.resources"):
+        patcher = patch(f"audio_transcript.{module}.default_fallback", lambda: order)
+        patcher.start()
+        test.addCleanup(patcher.stop)
 
 
 def _fake_zip(path: Path, files: dict[str, bytes]) -> str:
@@ -394,7 +419,9 @@ class RuntimeManifestTests(unittest.TestCase):
     def test_variants_are_pinned_and_well_formed(self):
         manifest = res.load_manifest(ROOT / "config" / "resources.json")
         variants = {
-            r.backend: r for r in manifest.resources.values() if r.kind == "runtime" and r.install
+            r.backend: r
+            for r in manifest.resources.values()
+            if r.install and r.platforms == ("windows-x64",)
         }
         self.assertEqual(set(variants), {"vulkan", "cpu"})
         vulkan, cpu = variants["vulkan"], variants["cpu"]
@@ -427,7 +454,39 @@ class RuntimeManifestTests(unittest.TestCase):
                 for rid in profile.resources
                 if manifest.resources[rid].kind == "runtime"
             }
-            self.assertEqual(backends, {"cuda", "vulkan", "cpu"})
+            self.assertEqual(backends, {"cuda", "metal", "vulkan", "cpu"})
+
+    def test_every_supported_system_has_a_pinned_runtime(self):
+        manifest = res.load_manifest(ROOT / "config" / "resources.json")
+        expected = {
+            "macos-arm64": {"metal": "llama-b11389-bin-macos-arm64.tar.gz"},
+            "macos-x64": {"cpu": "llama-b11389-bin-macos-x64.tar.gz"},
+            "linux-x64": {
+                "vulkan": "llama-b11389-bin-ubuntu-vulkan-x64.tar.gz",
+                "cpu": "llama-b11389-bin-ubuntu-x64.tar.gz",
+            },
+        }
+        for profile in manifest.profiles.values():
+            for platform_id, assets in expected.items():
+                found = {
+                    manifest.resources[rid].backend: manifest.resources[rid].url.rsplit("/", 1)[1]
+                    for rid in profile.resources
+                    if platform_id in manifest.resources[rid].platforms
+                }
+                with self.subTest(profile=profile.name, platform=platform_id):
+                    self.assertEqual(found, assets)
+
+    def test_written_config_uses_the_backends_of_the_system(self):
+        manifest = res.load_manifest(ROOT / "config" / "resources.json")
+        template = (ROOT / "config" / "config.example.toml").read_text(encoding="utf-8")
+        profile = res.get_profile(manifest, None)
+        for platform, order in (
+            ("darwin", ["metal", "cpu"]),
+            ("linux", ["cuda", "vulkan", "cpu"]),
+        ):
+            with patch("audio_transcript.config.sys.platform", platform):
+                text = res.render_config(template, manifest, profile, Path("store"))
+            self.assertEqual(tomllib.loads(text)["server"]["fallback"], order)
 
     def test_bad_backend_or_install_fields_are_rejected(self):
         data = json.loads((ROOT / "config" / "resources.json").read_text(encoding="utf-8"))
@@ -443,6 +502,68 @@ class RuntimeManifestTests(unittest.TestCase):
                     entry.update(change)
             with self.subTest(change), self.assertRaises(ValueError):
                 res.parse_manifest(broken)
+
+
+@unittest.skipIf(os.name == "nt", "tar.gz runtimes are for macOS and Linux")
+class TarRuntimeTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+
+    def extract(self, entries):
+        """entries: (name, bytes, mode) for files or (name, "target") for links."""
+        archive = self.root / "asset.tar.gz"
+        with tarfile.open(archive, "w:gz") as bundle:
+            for entry in entries:
+                info = tarfile.TarInfo(entry[0])
+                if len(entry) == 2:
+                    info.type, info.linkname = tarfile.SYMTYPE, entry[1]
+                    bundle.addfile(info)
+                else:
+                    info.size, info.mode = len(entry[1]), entry[2]
+                    bundle.addfile(info, io.BytesIO(entry[1]))
+        manifest = res.load_manifest(ROOT / "config" / "resources.json")
+        self.resource = manifest.resources["llamacpp-b11389-macos-arm64-metal"]
+        self.folder = self.root / "rt" / "metal"
+        return res.extract_runtime_archive(archive, self.resource, self.folder)
+
+    def test_top_folder_is_dropped_and_modes_and_links_are_kept(self):
+        self.extract(
+            [
+                ("b1/libggml-metal.dylib", "libggml-metal.0.dylib"),
+                ("b1/libggml-metal.0.dylib", b"lib", 0o644),
+                ("b1/llama-server", b"#!/bin/sh\n", 0o755),
+            ]
+        )
+        self.assertTrue(os.access(self.folder / "llama-server", os.X_OK))
+        self.assertEqual((self.folder / "libggml-metal.dylib").read_bytes(), b"lib")
+        self.assertTrue(res.runtime_installed(self.folder, self.resource))
+        listing = "Available devices:\n  MTL0: Apple Example (100 MiB, 100 MiB free)\n"
+        server = SimpleNamespace(
+            backend="auto",
+            fallback=("metal", "cpu"),
+            runtimes={"metal": self.folder},
+            device=None,
+            threads=None,
+        )
+        probe = lambda _folder: bs.DeviceListing(devices=bs.parse_devices(listing))  # noqa: E731
+        selection = bs.select_backend(server, probe)
+        self.assertEqual((selection.backend, selection.device), ("metal", "MTL0"))
+        self.assertFalse(selection.fallback_used)
+
+    def test_unsafe_or_broken_entries_install_nothing(self):
+        for entries in (
+            [("b1/../../evil", b"x", 0o644)],
+            [("/abs/evil", b"x", 0o644)],
+            [("b1/link", "../../evil")],
+            [("b1/link", "/etc/hosts")],
+            [("b1/link", "missing")],
+            [("loose", b"x", 0o644)],
+        ):
+            with self.subTest(entries), self.assertRaises(res.RuntimeInstallError):
+                self.extract(entries)
+            self.assertFalse(self.folder.exists())
 
 
 class InstallRuntimeTests(unittest.TestCase):
@@ -566,6 +687,7 @@ class InstallRuntimeTests(unittest.TestCase):
 
 class SetupBackendsCliTests(unittest.TestCase):
     def setUp(self):
+        use_backend_order(self, "cuda", "vulkan", "cpu")
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.tmp = Path(self._tmp.name)
@@ -696,11 +818,14 @@ class SetupBackendsCliTests(unittest.TestCase):
         self.assertIn('cpu = "runtimes/llama.cpp-cpu-b11389"', text)
         probe = self.tmp / "probe.toml"
         probe.write_text(text, encoding="utf-8")
-        self.assertEqual(set(load_config(probe).server.runtimes), {"cuda", "vulkan", "cpu"})
+        self.assertEqual(
+            set(load_config(probe).server.runtimes), {"cuda", "metal", "vulkan", "cpu"}
+        )
 
 
 class ServerProfileAndDoctorTests(unittest.TestCase):
     def setUp(self):
+        use_backend_order(self, "cuda", "vulkan", "cpu")
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.tmp = Path(self._tmp.name)

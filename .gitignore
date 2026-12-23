@@ -1,4 +1,5 @@
 # Operational data stays local.
+.DS_Store
 /input/
 /process/
 /output/

@@ -5,7 +5,9 @@
     {
       "id": "qwen3-asr-1.7b-q8-gguf",
       "kind": "model",
-      "platforms": ["any"],
+      "platforms": [
+        "any"
+      ],
       "url": "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/36a678687ba7d07a74ca70ccb0e36902e005fb80/Qwen3-ASR-1.7B-Q8_0.gguf",
       "revision": "36a678687ba7d07a74ca70ccb0e36902e005fb80",
       "sha256": "58e22d0532d4eacaf034cfac17a6fed159f37c41390c710186783be439d1fc57",
@@ -17,7 +19,9 @@
     {
       "id": "qwen3-asr-1.7b-bf16-gguf",
       "kind": "model",
-      "platforms": ["any"],
+      "platforms": [
+        "any"
+      ],
       "url": "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/36a678687ba7d07a74ca70ccb0e36902e005fb80/Qwen3-ASR-1.7B-bf16.gguf",
       "revision": "36a678687ba7d07a74ca70ccb0e36902e005fb80",
       "sha256": "1af18763dfafde2bbf071ef8a0952f7bee66f140c3565e5ccc5afb07dc1f9227",
@@ -29,7 +33,9 @@
     {
       "id": "qwen3-asr-1.7b-mmproj-bf16",
       "kind": "projector",
-      "platforms": ["any"],
+      "platforms": [
+        "any"
+      ],
       "url": "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/36a678687ba7d07a74ca70ccb0e36902e005fb80/mmproj-Qwen3-ASR-1.7B-bf16.gguf",
       "revision": "36a678687ba7d07a74ca70ccb0e36902e005fb80",
       "sha256": "8882e9ddab3186f9aa71b1417c847177913e1466655ac944cf86e9b846735d62",
@@ -41,7 +47,9 @@
     {
       "id": "silero-vad-onnx",
       "kind": "vad",
-      "platforms": ["any"],
+      "platforms": [
+        "any"
+      ],
       "url": "https://raw.githubusercontent.com/snakers4/silero-vad/v6.2.3/src/silero_vad/data/silero_vad.onnx",
       "revision": "v6.2.3",
       "sha256": "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3",
@@ -54,7 +62,9 @@
       "id": "llamacpp-b11193-win-cuda-13.4-x64",
       "kind": "runtime",
       "backend": "cuda",
-      "platforms": ["windows-x64"],
+      "platforms": [
+        "windows-x64"
+      ],
       "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11193/llama-b11193-bin-win-cuda-13.4-x64.zip",
       "revision": "b11193",
       "sha256": "bf9d6fde3f3573f486030ef226b6bf2c158dfae0a8878962b5ab44216103569e",
@@ -67,7 +77,9 @@
       "id": "llamacpp-b11193-win-cudart-13.4-x64",
       "kind": "runtime",
       "backend": "cuda",
-      "platforms": ["windows-x64"],
+      "platforms": [
+        "windows-x64"
+      ],
       "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11193/cudart-llama-bin-win-cuda-13.4-x64.zip",
       "revision": "b11193",
       "sha256": "738f8c251ac22b70c3ae6f83a10cf222725df0395246a2cf58f32bdb85fbe668",
@@ -81,7 +93,9 @@
       "kind": "runtime",
       "backend": "vulkan",
       "install": "zip",
-      "platforms": ["windows-x64"],
+      "platforms": [
+        "windows-x64"
+      ],
       "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11389/llama-b11389-bin-win-vulkan-x64.zip",
       "revision": "b11389",
       "sha256": "7bddec331a6f3328667d8476ee092a3747493ecc966b22e6cc64c0dc1aebedc9",
@@ -95,7 +109,9 @@
       "kind": "runtime",
       "backend": "cpu",
       "install": "zip",
-      "platforms": ["windows-x64"],
+      "platforms": [
+        "windows-x64"
+      ],
       "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11389/llama-b11389-bin-win-cpu-x64.zip",
       "revision": "b11389",
       "sha256": "32ff4a22592737b322b56176be91c1802b607611bc1c65329ef167140aa61c17",
@@ -103,11 +119,75 @@
       "license": "MIT (ggml-org/llama.cpp)",
       "source": "https://github.com/ggml-org/llama.cpp/releases/tag/b11389",
       "destination": "runtimes/llama.cpp-cpu-b11389"
+    },
+    {
+      "id": "llamacpp-b11389-macos-arm64-metal",
+      "kind": "runtime",
+      "backend": "metal",
+      "install": "tar.gz",
+      "platforms": [
+        "macos-arm64"
+      ],
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11389/llama-b11389-bin-macos-arm64.tar.gz",
+      "revision": "b11389",
+      "sha256": "865d783159812dc413d06de3ca2d43883a4ad30b0ca30fbec385f622437295ef",
+      "size_bytes": 11915508,
+      "license": "MIT (ggml-org/llama.cpp)",
+      "source": "https://github.com/ggml-org/llama.cpp/releases/tag/b11389",
+      "destination": "runtimes/llama.cpp-metal-b11389"
+    },
+    {
+      "id": "llamacpp-b11389-macos-x64-cpu",
+      "kind": "runtime",
+      "backend": "cpu",
+      "install": "tar.gz",
+      "platforms": [
+        "macos-x64"
+      ],
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11389/llama-b11389-bin-macos-x64.tar.gz",
+      "revision": "b11389",
+      "sha256": "479cb602eb32b44e96f4e2eed1cc0570f82ed0dc2a8e0e90f0145f2c510cb83a",
+      "size_bytes": 11466468,
+      "license": "MIT (ggml-org/llama.cpp)",
+      "source": "https://github.com/ggml-org/llama.cpp/releases/tag/b11389",
+      "destination": "runtimes/llama.cpp-cpu-b11389"
+    },
+    {
+      "id": "llamacpp-b11389-linux-x64-vulkan",
+      "kind": "runtime",
+      "backend": "vulkan",
+      "install": "tar.gz",
+      "platforms": [
+        "linux-x64"
+      ],
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11389/llama-b11389-bin-ubuntu-vulkan-x64.tar.gz",
+      "revision": "b11389",
+      "sha256": "8f8758df411428262d13393585816a67c624dc4dfe43bdf74549378953e092d8",
+      "size_bytes": 31578340,
+      "license": "MIT (ggml-org/llama.cpp)",
+      "source": "https://github.com/ggml-org/llama.cpp/releases/tag/b11389",
+      "destination": "runtimes/llama.cpp-vulkan-b11389"
+    },
+    {
+      "id": "llamacpp-b11389-linux-x64-cpu",
+      "kind": "runtime",
+      "backend": "cpu",
+      "install": "tar.gz",
+      "platforms": [
+        "linux-x64"
+      ],
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11389/llama-b11389-bin-ubuntu-x64.tar.gz",
+      "revision": "b11389",
+      "sha256": "6366c732bf2b3198b6263cc1954d3e24e344bd1c545561258c4dc13707b064d0",
+      "size_bytes": 17633743,
+      "license": "MIT (ggml-org/llama.cpp)",
+      "source": "https://github.com/ggml-org/llama.cpp/releases/tag/b11389",
+      "destination": "runtimes/llama.cpp-cpu-b11389"
     }
   ],
   "profiles": {
     "qwen3-asr-1.7b-q8": {
-      "description": "Qwen3-ASR 1.7B Q8_0 with bf16 audio projector, Silero VAD and the llama.cpp CUDA, Vulkan and CPU runtimes (Windows)",
+      "description": "Qwen3-ASR 1.7B Q8_0 with bf16 audio projector, Silero VAD and the llama.cpp runtimes for this system",
       "alias": "qwen3-asr-1.7b-q8",
       "response_mode": "qwen3-asr",
       "resources": [
@@ -117,11 +197,15 @@
         "llamacpp-b11193-win-cuda-13.4-x64",
         "llamacpp-b11193-win-cudart-13.4-x64",
         "llamacpp-b11389-win-x64-vulkan",
-        "llamacpp-b11389-win-x64-cpu"
+        "llamacpp-b11389-win-x64-cpu",
+        "llamacpp-b11389-macos-arm64-metal",
+        "llamacpp-b11389-macos-x64-cpu",
+        "llamacpp-b11389-linux-x64-vulkan",
+        "llamacpp-b11389-linux-x64-cpu"
       ]
     },
     "qwen3-asr-1.7b-bf16": {
-      "description": "Qwen3-ASR 1.7B bf16 with bf16 audio projector, Silero VAD and the llama.cpp CUDA, Vulkan and CPU runtimes (Windows)",
+      "description": "Qwen3-ASR 1.7B bf16 with bf16 audio projector, Silero VAD and the llama.cpp runtimes for this system",
       "alias": "qwen3-asr-1.7b-bf16",
       "response_mode": "qwen3-asr",
       "resources": [
@@ -131,7 +215,11 @@
         "llamacpp-b11193-win-cuda-13.4-x64",
         "llamacpp-b11193-win-cudart-13.4-x64",
         "llamacpp-b11389-win-x64-vulkan",
-        "llamacpp-b11389-win-x64-cpu"
+        "llamacpp-b11389-win-x64-cpu",
+        "llamacpp-b11389-macos-arm64-metal",
+        "llamacpp-b11389-macos-x64-cpu",
+        "llamacpp-b11389-linux-x64-vulkan",
+        "llamacpp-b11389-linux-x64-cpu"
       ]
     }
   }

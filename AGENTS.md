@@ -1,5 +1,59 @@
 # Contributor instructions
 
+This is a public open-source repository. Read this file first; it tells you where things
+are, how to run and verify them, and what must never be published.
+
+## Orientation
+
+| You want to | Go to |
+| --- | --- |
+| Install or run the app | `sbobinai.py` (every system), README *Installation* |
+| Use the CLI as an agent | `skills/sbobinai/SKILL.md`, `docs/cli-reference.md` (both generated) |
+| Know the required behaviour | `docs/specification.md` |
+| Understand the design | `docs/architecture.md` |
+| See what really works, and where | README *Support status*, `docs/verification.md` |
+| Port to another system or GPU | `docs/multiplatform-porting.md` (status and missing steps) |
+| Find ideas not yet built | `docs/roadmap.md`, `docs/installer-plan.md` |
+
+Code map, under `src/audio_transcript/`:
+
+| Path | Responsibility |
+| --- | --- |
+| `cli.py`, `clidoc.py` | Commands; options and help text live only in `clidoc.py` |
+| `config.py` | Validates `config.local.toml`, default backends per system |
+| `domain/` | Data types, protocols and chunk planning; imports no adapter |
+| `application/pipeline.py` | Job orchestration, recovery, resume |
+| `application/backend_select.py` | Chooses CUDA, Metal, Vulkan or CPU |
+| `application/resources.py`, `config/resources.json` | Pinned downloads and their installation |
+| `adapters/` | FFmpeg, llama.cpp HTTP client, speech detection, exports, monitoring |
+| `desktop/` | pywebview app; `runtime.py` also starts the server for `--manage-server` |
+
+Common changes:
+
+- **New option or command:** edit `clidoc.py`, then run `scripts/gen-cli-docs.py`; tests
+  fail when the generated files are stale.
+- **New runtime or system:** add the pinned asset (URL, size, SHA-256 from the official
+  release) to `resources.json`, then extend `config.py` and `backend_select.py`.
+- **Server start:** Windows checkouts use `scripts/start-llamacpp.ps1`, a shared server
+  that keeps running. Other systems use `desktop/runtime.py`, which stops it at the end.
+
+## Verify a change
+
+```sh
+.venv/bin/python -m pip install -e '.[dev,vad]'      # Windows: .venv\Scripts\python.exe
+.venv/bin/python -m unittest discover -s tests
+.venv/bin/python -m ruff check src tests scripts sbobinai.py
+.venv/bin/python -m ruff format --check src tests scripts sbobinai.py
+.venv/bin/python scripts/gen-cli-docs.py --check
+.venv/bin/python scripts/check-desktop-ui.py         # optional: opens a real window
+python3 sbobinai.py doctor                           # needs the installed model
+```
+
+Tests must not depend on the system that runs them: inject or patch the platform.
+`sbobinai.py` must stay valid for Python 3.9, the version shipped with macOS tools.
+
+## Rules
+
 Use `docs/specification.md` as the acceptance contract. Write source code, tests,
 specifications, and public documentation in English. Keep supplied private
 material (local notes, reference documents) in ignored local folders and keep
@@ -32,9 +86,9 @@ The only real backend is the local llama.cpp HTTP server (the legacy Nexa backen
 was removed); `mock` exists for tests. Record verified compatibility and unresolved
 runtime requirements honestly. Do not commit or publish without instructions.
 
-Prefer NVIDIA GPU inference through CUDA and verify both model and audio-encoder
-GPU placement. When CUDA is unavailable, automatic fallback to Vulkan, then CPU,
-is allowed only if it is visibly warned about and recorded (backend, device,
+Prefer the fastest native GPU backend, CUDA on NVIDIA and Metal on Apple Silicon, and
+verify both model and audio-encoder GPU placement. When it is unavailable, automatic
+fallback (Vulkan, then CPU; on macOS CPU) is allowed only if it is visibly warned about and recorded (backend, device,
 fallback flag) in reports and events; an explicitly configured backend never
 falls back silently. Each backend must pass a real end-to-end check before it is
 claimed as supported.
@@ -57,12 +111,13 @@ and Italian announcement drafts go in the ignored `posts/` folder, never in Git.
 ## Installing for a user
 
 When asked to install SbobinAI on a machine (rather than develop it), follow
-the README "Installation" section in order and stop at each problem instead of
-improvising. Ask which folder should hold models and runtimes and keep it off
-the system drive unless the user agrees. Show the download plan and sizes
+the README "Installation" section for the user's system in order and stop at each problem instead of
+improvising. Ask which folder should hold models and runtimes; on Windows keep it off
+the system drive unless the user agrees, elsewhere propose the default `models/`. Show the download plan and sizes
 (`setup` prints them) and wait for consent before downloading; fetch models and
 runtimes only through `setup` and the pinned `config/resources.json`, never from other
 sources. Never commit or publish `config.local.toml`, media or outputs. Finish
 with `doctor`, then a short real check (`scripts/transcribe.cmd -MaxDuration 120
--NoArchive -Label quick`) on a file the user provides, and report the backend
-`doctor` selected: if it is not CUDA, say so and why.
+-NoArchive -Label quick`; on macOS and Linux `python3 sbobinai.py run --max-duration 120
+--no-archive-inputs`) on a file the user provides, and report the backend `doctor`
+selected: if it is not CUDA or Metal, say so and why.

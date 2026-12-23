@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -31,17 +32,30 @@ def parse_output_formats(value: object) -> tuple[str, ...]:
     return tuple(part for part in OUTPUT_FORMAT_CHOICES if part in value)
 
 
-INFERENCE_BACKENDS = ("cuda", "vulkan", "cpu")
+INFERENCE_BACKENDS = ("cuda", "metal", "vulkan", "cpu")
 SERVER_BACKEND_CHOICES = ("auto", *INFERENCE_BACKENDS)
-DEFAULT_FALLBACK = INFERENCE_BACKENDS
+
+
+def default_fallback(platform: str | None = None) -> tuple[str, ...]:
+    """Backends worth trying on this system, fastest first (Metal exists only on macOS)."""
+    if (platform or sys.platform) == "darwin":
+        return ("metal", "cpu")
+    return ("cuda", "vulkan", "cpu")
+
+
 # Where `setup` installs each runtime variant (same names as the destinations in
 # resources.json); used for backends missing from [server.runtimes].
 DEFAULT_RUNTIME_FOLDERS = {
     "cuda": "runtimes/llama.cpp-cuda",
+    "metal": "runtimes/llama.cpp-metal-b11389",
     "vulkan": "runtimes/llama.cpp-vulkan-b11389",
     "cpu": "runtimes/llama.cpp-cpu-b11389",
 }
-_DEVICE_PATTERNS = {"cuda": re.compile(r"^CUDA\d+$"), "vulkan": re.compile(r"^Vulkan\d+$")}
+_DEVICE_PATTERNS = {
+    "cuda": re.compile(r"^CUDA\d+$"),
+    "metal": re.compile(r"^MTL\d+$"),
+    "vulkan": re.compile(r"^Vulkan\d+$"),
+}
 
 
 @dataclass(frozen=True)
@@ -66,7 +80,7 @@ class ServerConfig:
     gpu_layers: int | None = None
     # Inference backend selection (not part of job identity; recorded in provenance).
     backend: str = "auto"
-    fallback: tuple[str, ...] = DEFAULT_FALLBACK
+    fallback: tuple[str, ...] = field(default_factory=default_fallback)
     runtimes: dict[str, Path] = field(default_factory=dict)
     device: str | None = None
     threads: int | None = None
@@ -213,10 +227,10 @@ def _parse_server(table: object, resources: ResourcesConfig | None) -> ServerCon
     backend = table.get("backend", "auto")
     if not isinstance(backend, str) or backend not in SERVER_BACKEND_CHOICES:
         raise ValueError(
-            '[server].backend must be "auto", "cuda", "vulkan" or "cpu" '
+            '[server].backend must be "auto", "cuda", "metal", "vulkan" or "cpu" '
             f"(got {backend!r}); auto tries the fallback list in order"
         )
-    raw_fallback = table.get("fallback", list(DEFAULT_FALLBACK))
+    raw_fallback = table.get("fallback", list(default_fallback()))
     if (
         not isinstance(raw_fallback, list)
         or not raw_fallback
@@ -225,7 +239,7 @@ def _parse_server(table: object, resources: ResourcesConfig | None) -> ServerCon
     ):
         raise ValueError(
             '[server].fallback must be a non-empty list of distinct backends from "cuda", '
-            '"vulkan", "cpu", for example ["cuda", "vulkan", "cpu"]'
+            '"metal", "vulkan", "cpu", for example ["cuda", "vulkan", "cpu"]'
         )
     runtimes: dict[str, Path] = {}
     raw_runtimes = table.get("runtimes", {})
@@ -236,7 +250,7 @@ def _parse_server(table: object, resources: ResourcesConfig | None) -> ServerCon
         raise ValueError(
             "Unknown [server.runtimes] backend(s): "
             + ", ".join(unknown_runtimes)
-            + " (use cuda, vulkan, cpu)"
+            + " (use cuda, metal, vulkan, cpu)"
         )
     for name, raw in raw_runtimes.items():
         runtimes[name] = resolve_path(f"[server.runtimes].{name}", raw)
@@ -263,10 +277,10 @@ def _parse_server(table: object, resources: ResourcesConfig | None) -> ServerCon
             pattern.match(device) for pattern in _DEVICE_PATTERNS.values()
         ):
             raise ValueError(
-                '[server].device must look like "CUDA0" or "Vulkan1" (see llama-server '
-                "--list-devices)"
+                '[server].device must look like "CUDA0", "MTL0" or "Vulkan1" (see '
+                "llama-server --list-devices)"
             )
-        owner = "cuda" if device.startswith("CUDA") else "vulkan"
+        owner = next(name for name, rule in _DEVICE_PATTERNS.items() if rule.match(device))
         if backend not in {"auto", owner}:
             raise ValueError(
                 f'[server].device = "{device}" belongs to the {owner} backend but backend = '
