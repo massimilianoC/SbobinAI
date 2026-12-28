@@ -91,11 +91,14 @@ def advise(machine: Machine) -> Advice:
             return Advice(
                 LIGHT,
                 "It fits in the graphics memory that is free now.",
-                ("cuda", "cpu"),
+                ("cuda", "vulkan", "cpu"),
                 tuple(warnings),
             )
         return Advice(
-            QUALITY, "Your NVIDIA card can run the more accurate model.", ("cuda", "cpu"), ()
+            QUALITY,
+            "Your NVIDIA card can run the more accurate model.",
+            ("cuda", "vulkan", "cpu"),
+            (),
         )
     if any(not _integrated(gpu) for gpu in machine.gpus):
         return Advice(

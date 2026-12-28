@@ -42,6 +42,8 @@ class Program:
         return replace(self, root=root, entries=tuple((name, name) for name, _ in self.entries))
 
 
+ENGINE_NAMES = {"cuda": "NVIDIA (CUDA)", "vulkan": "graphics (Vulkan)", "metal": "Metal"}
+
 README = """SbobinAI - everything is in this folder.
 
 data/input      recordings waiting to be transcribed
@@ -300,28 +302,39 @@ class InstallSession:
             )
         self.phase = "checks"
         enter_environment(layout, installed)
-        config = packaged_config(layout, installed)
+        order = list(advice.backends)
 
         def report(name: str, state: str, detail: str) -> None:
             with self._lock:
                 self.checks[name] = {"state": state, "detail": detail}
 
-        outcome = services.check_services(
-            config,
-            layout,
-            self.manifest,
-            items,
-            res.BUNDLED / "sample.wav",
-            str(installed.root / installed.python),
-            report,
-        )
-        if not outcome["ok"]:
-            raise RuntimeError("A check did not pass. Repair installs the damaged parts again.")
+        while True:
+            outcome = services.check_services(
+                packaged_config(layout, installed),
+                layout,
+                self.manifest,
+                items,
+                res.BUNDLED / "sample.wav",
+                str(installed.root / installed.python),
+                report,
+            )
+            if outcome["ok"]:
+                break
+            # A listed card is not proof: an old driver or card can stop the engine at its start.
+            failed = outcome.get("failed_engine")
+            if failed not in order[:-1]:
+                raise RuntimeError("A check did not pass. Repair installs the damaged parts again.")
+            order = order[order.index(failed) + 1 :]
+            installer.write_settings(layout, fallback=order)
+            self.warnings.append(
+                f"The {ENGINE_NAMES.get(failed, failed)} engine did not work on this computer, so "
+                "SbobinAI uses a slower one. Update the graphics driver, then open Install "
+                "SbobinAI again to try it once more."
+            )
         self.sample = outcome["sample"]
         selection = outcome["selection"]
         if selection.fallback_used:
             # Start with what works here instead of probing the other engines every time.
-            order = list(advice.backends)
             installer.write_settings(layout, fallback=order[order.index(selection.backend) :])
             self.warnings.append(selection.warning)
         if make_shortcuts:

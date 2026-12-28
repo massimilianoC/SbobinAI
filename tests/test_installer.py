@@ -285,8 +285,8 @@ class AdviceTests(unittest.TestCase):
         for expected, backends, platform, memory, gpus in (
             (installer.QUALITY, ("metal",), "macos-arm64", 16, [gpu("M", "apple", None)]),
             (installer.LIGHT, ("metal",), "macos-arm64", 8, [gpu("M", "apple", None)]),
-            (installer.QUALITY, ("cuda", "cpu"), "windows-x64", 16, [gpu("R", "nvidia", 7 * GIB)]),
-            (installer.LIGHT, ("cuda", "cpu"), "windows-x64", 16, [gpu("R", "nvidia", GIB)]),
+            (installer.QUALITY, ("cuda", "vulkan", "cpu"), "windows-x64", 16, [gpu("R", "nvidia", 7 * GIB)]),
+            (installer.LIGHT, ("cuda", "vulkan", "cpu"), "windows-x64", 16, [gpu("R", "nvidia", GIB)]),
             (installer.QUALITY, ("vulkan", "cpu"), "windows-x64", 16,
              [gpu("AMD Radeon RX 7600", "amd", None)]),
             (installer.LIGHT, ("vulkan", "cpu"), "windows-x64", 16,
@@ -597,6 +597,48 @@ class SessionTests(SessionCase):
         self.assertIs(ins.read_record(self.root)["complete"], True)
         self.assertEqual(ins.uninstall(self.root).kept, [])
         self.assertEqual([path.name for path in self.root.iterdir()], [ins.DATA])
+
+    def engines(self, broken):
+        """A PC with an NVIDIA card; the engines in ``broken`` stop at their start."""
+        session, tried = self.session(), []
+
+        def check(*_args):
+            layout = ins.Layout(self.root)
+            name = installer.read_settings(layout)["fallback"][0]
+            tried.append(name)
+            selection = Mock(fallback_used=False, backend=name, warning=None)
+            bad = name in broken
+            return {
+                "ok": not bad,
+                "sample": None if bad else {"text": "hello"},
+                "selection": selection,
+                "failed_engine": name if bad else None,
+            }
+
+        advice = installer.Advice(installer.LIGHT, "", ("cuda", "vulkan", "cpu"))
+        with (
+            patch.object(services, "check_services", side_effect=check),
+            patch.object(installer, "advise", return_value=advice),
+            patch.object(session, "items", return_value=[]),
+            patch.object(installer.Downloads, "run", return_value=True),
+        ):
+            done = session.run(self.root, installer.LIGHT, make_shortcuts=False)
+        return session, done, tried
+
+    def test_an_engine_that_does_not_start_is_replaced_by_the_next_one(self):
+        session, done, tried = self.engines({"cuda"})
+        self.assertTrue(done)
+        self.assertEqual(tried, ["cuda", "vulkan"])
+        settings = installer.read_settings(ins.Layout(self.root))
+        self.assertEqual(settings["fallback"], ["vulkan", "cpu"])
+        self.assertEqual(len(session.warnings), 1)
+        self.assertIn("NVIDIA (CUDA)", session.warnings[0])
+
+    def test_setup_fails_when_no_engine_starts(self):
+        session, done, tried = self.engines({"cuda", "vulkan", "cpu"})
+        self.assertFalse(done)
+        self.assertEqual(tried, ["cuda", "vulkan", "cpu"])
+        self.assertIn("check did not pass", session.error)
 
     def test_nothing_is_written_without_space_or_consent(self):
         session = self.session()
