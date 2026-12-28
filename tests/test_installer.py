@@ -709,11 +709,19 @@ class TransitionTests(SessionCase):
             "from audio_transcript.application.installation import Layout\n"
             "layout, token = Layout(Path(sys.argv[1])), sys.argv[2]\n"
         )
-        packaged.open_installed(
-            self.root,
-            wait=wait,
-            command=lambda folder, token: [sys.executable, "-c", before + code, folder, token],
-        )
+
+        def start(*args, _popen=subprocess.Popen, **kwargs):
+            process = _popen(*args, **kwargs)
+            # Windows cannot remove the test folder while it is the working folder of a process.
+            self.addCleanup(process.wait, 30)
+            return process
+
+        with patch.object(packaged.subprocess, "Popen", start):
+            packaged.open_installed(
+                self.root,
+                wait=wait,
+                command=lambda folder, token: [sys.executable, "-c", before + code, folder, token],
+            )
 
     def source_path(self):
         return patch.dict(os.environ, {"PYTHONPATH": str(ROOT / "src")})
@@ -846,6 +854,7 @@ class LocationTests(Folder):
         (old / "data" / "input").mkdir(parents=True)
         self.assertEqual(self.default("win32", LOCALAPPDATA=str(local)), old)
 
+    @unittest.skipUnless(hasattr(os, "getuid"), "Windows rights have their own test below")
     def test_the_folder_is_private_before_anything_is_written(self):
         folder = self.applications / "SbobinAI"
         locations.make_private(folder)
