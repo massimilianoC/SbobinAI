@@ -9,7 +9,12 @@
 | **Windows 11**, 64-bit | **[SbobinAI for Windows (.zip, 55 MB)](https://github.com/massimilianoC/SbobinAI/releases/download/2026.12.28-feature/SbobinAI-2026.12.28-windows-x64.zip)** | Extract the whole ZIP and open **Install SbobinAI**. [Guide](docs/installer.md#install-on-windows-x64) |
 | **Mac** with Apple Silicon (M1 or later), macOS 14 or later | **[SbobinAI for Mac (.dmg, 82 MB)](https://github.com/massimilianoC/SbobinAI/releases/download/2026.12.28-feature/SbobinAI-2026.12.28-macos-arm64.dmg)** | Open it and start **SbobinAI**. macOS blocks it the first time: [what to do](docs/installer.md#the-macos-warning) |
 
-Setup then downloads the speech model: about 1 GB (light) or 2.8 GB (quality).
+Setup then downloads the speech model: about 1 GB (light) or 2.8 GB (quality), and about
+575 MB more for an NVIDIA card.
+
+**On Windows it uses your graphics card**: CUDA for NVIDIA, Vulkan for AMD and Intel, and the
+processor when there is no usable card. See [what was tested](#windows-graphics-cards).
+
 The packages are not signed with a paid certificate, so Windows may warn as well. The other files of the
 [latest release](https://github.com/massimilianoC/SbobinAI/releases/latest) are not needed to
 use SbobinAI: they are sources and checksums. Linux, or from the source: [Quick start](#quick-start).
@@ -110,6 +115,22 @@ the two chips. Accuracy was not measured: there is no reference text for this re
 [multiplatform porting](docs/multiplatform-porting.md).
 
 </details>
+
+### Windows graphics cards
+
+SbobinAI was born on Windows with an NVIDIA card. The table above shows a computer **without**
+one, the slowest case. The desktop package chooses the engine by itself:
+
+| Computer | Engine | From the source | With the desktop package |
+| --- | --- | --- | --- |
+| NVIDIA card | CUDA | **Tested**: a 2-hour recording in about 4–5 min, 26x real time on speech | Supported, **not tested yet** |
+| AMD or Intel graphics | Vulkan | Supported; tested only on an NVIDIA card (14x), never on AMD or Intel | Supported, **not tested yet** |
+| No usable card | CPU | **Tested**: 2.9x with the quality model, 12 threads | **Tested**: 5.4x with the light model, 8 cores |
+
+The figures from the source are for the quality model on one desktop computer with a 16 GB
+NVIDIA card, October 2026: [measurements](docs/multiplatform-porting.md#measured-evidence). If
+you use the package with a graphics card, tell us how it went in an
+[issue](https://github.com/massimilianoC/SbobinAI/issues), without private recordings or text.
 
 ## Quick start
 
@@ -256,7 +277,7 @@ tests (no model, no GPU) run on Windows, Linux and macOS with Python 3.11 and 3.
 | Intel Mac (CPU only) | **Untested** | `setup` installs the pinned CPU runtime; never run. |
 | Qwen3-ASR bf16 profile | **Untested** in production | Measured once on 10 minutes (same text as Q8_0); not used for full runs. |
 | Desktop GUI and interval selection | **Beta** | Five-step single-file pywebview preview plus an optional review step with live subtitles; start/end handles, automatic background waveform, live map of preparation and chunks, close confirmation, optional 720p MP4 preview and exact result folder. Driven through the real window on one machine: a 17-minute recording (CUDA, NVENC MP4 preview, review playback), a 2 h 10 min recording from a cold model start (533 chunks in under 5 minutes) and a 7-minute interval with the live map; plus a generated-audio GUI check. On macOS the automated real-window check passes with simulated transcription, and one real 57-minute meeting was transcribed. UI currently English. The desktop packages were installed, used and removed without a window on one Mac and one Windows 11 virtual machine. See [desktop guide](docs/desktop.md). |
-| HTTP API, browser UI, Linux package, speaker identification, word-level timestamps, a measured word error rate, a reviewed-and-corrected transcript as a separate derived stage, desktop batch, cancelling a desktop run without closing the window | **Planned** | Some ideas are in the [roadmap](docs/roadmap.md). CLI intervals use `--start-seconds` plus `--max-duration`. |
+| HTTP API, browser UI, Linux package, speaker identification, word-level timestamps, a measured word error rate, a reviewed-and-corrected transcript as a separate derived stage, a desktop queue with its own settings for each recording, cancelling a desktop run without closing the window | **Planned** | Some ideas are in the [roadmap](docs/roadmap.md). CLI intervals use `--start-seconds` plus `--max-duration`. |
 
 If you run SbobinAI on an untested setup, please open an
 [issue](https://github.com/massimilianoC/SbobinAI/issues) with the output of

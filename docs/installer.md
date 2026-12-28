@@ -3,7 +3,9 @@
 **Status (2026-12-28):** preview. The macOS package was checked from install to uninstall
 without a window; see [verification](verification.md#desktop-package-for-20261228-2026-12-28).
 The Windows package was checked the same way on one Windows 11 virtual machine without a
-graphics card; NVIDIA, AMD and Intel graphics are not verified with it.
+graphics card. It also supports NVIDIA cards (CUDA) and AMD and Intel graphics (Vulkan), which
+are not tested yet with the package:
+[what was tested](../README.md#windows-graphics-cards).
 
 ## Install on macOS (Apple Silicon, macOS 14 or later)
 
