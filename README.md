@@ -21,7 +21,8 @@ use SbobinAI: they are sources and checksums. Linux, or from the source: [Quick 
 
 > **Status: source available, alpha. Expect changes.** The most tested path is
 > **Windows 11 + an NVIDIA GPU (CUDA)**. **macOS on Apple Silicon (Metal)** is beta;
-> Linux, AMD and Intel GPUs are untested. A [desktop package](docs/installer.md)
+> Linux was tried on one machine with an NVIDIA card; AMD and Intel GPUs are untested.
+> A [desktop package](docs/installer.md)
 > with guided setup exists for Apple Silicon and Windows; one Python command also sets
 > everything up from the source. Details in [Support status](#support-status).
 > Free for personal, nonprofit, school and government use; commercial use needs a
