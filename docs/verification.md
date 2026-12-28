@@ -638,3 +638,30 @@ Windows 11 virtual machine, 8 threads of a Ryzen 9 3900X, 16 GB, no graphics car
   open in the normal session.
 - **Not verified:** the uninstaller window, SmartScreen on a downloaded copy, and any
   graphics card.
+
+## Linux with an NVIDIA card (2026-12-28)
+
+SbobinAI 2026.12.28 from the source, in an Ubuntu 24.04 container on a server without a screen:
+RTX 2080 SUPER (8 GB), driver 595.112.07, 8 CPU threads, quality model, one request at a time.
+Recording: chapter 1 of *I Malavoglia* read for LibriVox, public domain, 18 min 12 s.
+
+| | Vulkan, llama.cpp b11389 | CUDA 12.8, llama.cpp b11193 |
+| --- | --- | --- |
+| Preparation | 6.4 s | 6.4 s |
+| Transcription | 68.7 s | 80.2 s |
+| Chunks, retries | 84 of 84, none | 84 of 84, none |
+| Real time, total | 14.5x | 12.6x |
+
+One run each, without the start of the model. The two texts differ in 46 of about 3,085 words;
+neither was compared with the book. The llama.cpp versions differ, so this does not rank CUDA
+and Vulkan. Another service kept about 1.1 GB of the card.
+
+- **CUDA 13.4, the version used on Windows, did not start** with this driver: *the provided PTX
+  was compiled with an unsupported toolchain*. SbobinAI stopped with an error; the choice of the
+  engine only checks that the card is listed, so it does not notice this case by itself.
+- llama.cpp b12648 started, but SbobinAI refused it: its log no longer has the line that shows
+  the audio encoder on the card.
+- Without a screen, Vulkan found the card only through `libEGL_nvidia.so.0` in the driver file
+  given by `VK_ICD_FILENAMES`; with the usual `libGLX_nvidia.so.0` no card was listed.
+
+**Not verified:** AMD and Intel cards, the Linux desktop, the Windows package with any card.

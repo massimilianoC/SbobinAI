@@ -128,7 +128,20 @@ one, the slowest case. The desktop package chooses the engine by itself:
 | No usable card | CPU | **Tested**: 2.9x with the quality model, 12 threads | **Tested**: 5.4x with the light model, 8 cores |
 
 The figures from the source are for the quality model on one desktop computer with a 16 GB
-NVIDIA card, October 2026: [measurements](docs/multiplatform-porting.md#measured-evidence). If
+NVIDIA card, October 2026: [measurements](docs/multiplatform-porting.md#measured-evidence).
+
+**Older cards and drivers:** the CUDA 13.4 engine needs a recent NVIDIA driver and an RTX 20,
+GTX 16 or later card. It is not built for the GTX 10 series and earlier.
+
+On Linux, from the source, both engines transcribed the same 18-minute public domain recording
+on an RTX 2080 SUPER (28 December 2026, quality model, 84 of 84 chunks):
+
+| Engine | Total | Speed |
+| --- | --- | --- |
+| Vulkan (installed by `setup`) | 1 min 15 s | 14.5x real time |
+| CUDA 12.8 (installed by hand) | 1 min 27 s | 12.6x real time |
+
+Details and limits: [verification](docs/verification.md#linux-with-an-nvidia-card-2026-12-28). If
 you use the package with a graphics card, tell us how it went in an
 [issue](https://github.com/massimilianoC/SbobinAI/issues), without private recordings or text.
 
@@ -271,7 +284,7 @@ tests (no model, no GPU) run on Windows, Linux and macOS with Python 3.11 and 3.
 | First-time install on a new PC, manual or by an AI coding agent | **Untested** | The steps are documented but have not yet been run on a clean machine. Reports welcome. |
 | Windows 10, other NVIDIA GPUs, GPUs with less VRAM | **Untested** | Expected to work (needs about 4 GB of free VRAM and a current driver). |
 | AMD and Intel GPUs (Vulkan) on Windows | **Untested** | The automatic fallback should pick them; never run. |
-| Linux x64 (Vulkan, CPU) | **CPU tried once** | Install and a 14-second synthetic recording worked in a Debian 12 container (CPU). Vulkan and the desktop app are untested. There is no pinned Linux CUDA runtime yet: NVIDIA cards use Vulkan. |
+| Linux x64 (Vulkan, CUDA, CPU) | **Tried on one machine** | Containers on one server. Vulkan and CUDA on an RTX 2080 SUPER with an 18-minute recording; CPU with short ones. `setup` installs Vulkan and CPU; CUDA has to be installed by hand. The desktop app, AMD and Intel are untested. |
 | `sbobinai.py` on Windows | **Untested** | Verified on macOS only. On Windows use the [step-by-step installation](#installation-windows--nvidia), which also installs CUDA. |
 | macOS 27 + Apple Silicon (Metal) | **Beta** | One machine (M4 Max, 36 GB). A 2-hour recording: 581/581 chunks, 547 with the same words as the earlier CUDA run, 0.32 % of words different; about 3 min 35 s in total (interrupted once and resumed). A 57-minute meeting took 1 min 45 s. Other Apple chips not tested. See [verification](docs/verification.md#macos-and-metal-2026-12-23). |
 | Intel Mac (CPU only) | **Untested** | `setup` installs the pinned CPU runtime; never run. |
