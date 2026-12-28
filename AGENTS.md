@@ -105,6 +105,8 @@ verified, with dates.
 
 ## Releases
 
+At every release with packages, update the links and sizes in *Download* at the top of the README.
+
 List user-visible changes under *Unreleased* in `docs/CHANGELOG.md`. At every
 release or published update, also add a short note in `docs/releases/` named
 `YYYY.MM.DD-<kind>` (for example `2026.11.16-feature`) and set the date as the
