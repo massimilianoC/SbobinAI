@@ -302,7 +302,7 @@ looked right.
 
 | Component | Requirement |
 | --- | --- |
-| OS | Windows 10/11 x64, macOS on Apple Silicon (beta); Linux x64 and Intel Macs untested |
+| OS | Windows 10/11 x64, macOS on Apple Silicon (beta); Linux x64 tried on one machine; Intel Macs untested |
 | GPU | Apple Silicon: built in, uses Metal. PC: NVIDIA recommended (6 GB VRAM or more, current driver; the CUDA 13.x runtime is downloaded). Without one the run falls back automatically to Vulkan (any GPU with a Vulkan driver, about 2x slower) or the CPU (about 9x slower), with a clear warning; transcripts were identical on those three |
 | Python | 3.11 or newer (on macOS and Linux `sbobinai.py` can fetch it through [uv](https://docs.astral.sh/uv/) when uv is installed) |
 | Disk | ~4 GB for runtime and models, plus space for your recordings |
@@ -316,7 +316,7 @@ FFmpeg ~100 MB. All files are pinned to exact versions and verified by SHA-256
 
 ## Installation
 
-For **macOS on Apple Silicon**; the same commands are meant for Linux (untested). On
+For **macOS on Apple Silicon**; the same commands work on Linux (tried on one machine). On
 Windows follow [the next section](#installation-windows--nvidia).
 
 ```sh
