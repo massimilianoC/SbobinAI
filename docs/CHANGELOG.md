@@ -6,6 +6,11 @@ All notable changes, newest first, in the
 
 ## [Unreleased]
 
+### Fixed
+- Setup of the Windows package tries Vulkan and then the processor when the NVIDIA engine is
+  listed but does not start, for example with an old driver or a GTX 10 card. It stopped with an
+  error before. Setup downloads about 33 MB more on computers with an NVIDIA card.
+
 ## [2026.12.28-feature] - 2026-12-28
 
 [Release note](releases/2026.12.28-feature.md)

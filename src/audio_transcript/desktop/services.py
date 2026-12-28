@@ -160,9 +160,12 @@ def check_services(
     python: str,
     report: Callable[[str, str, str], None],
 ) -> dict:
-    """Run every check; ``report(id, state, detail)`` with state running, ok or failed."""
+    """Run every check; ``report(id, state, detail)`` with state running, ok or failed.
+
+    ``failed_engine`` names the engine when only the test transcription failed.
+    """
     config = load_config(config_path)
-    outcome: dict = {"ok": True, "sample": None, "selection": None}
+    outcome: dict = {"ok": True, "sample": None, "selection": None, "failed_engine": None}
 
     def engine() -> str:
         selection = cli._select_backend(config)
@@ -189,5 +192,7 @@ def check_services(
             report(name, "ok", steps[name]())
         except Exception as exc:
             outcome["ok"] = False
+            if name == "sample":  # reached only when every other check passed
+                outcome["failed_engine"] = outcome["selection"].backend
             report(name, "failed", str(exc) or type(exc).__name__)
     return outcome
