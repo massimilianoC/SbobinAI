@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sbobinai"
-version = "2026.12.23"
+version = "2026.12.28"
 description = "Private, local transcription of long audio and video with llama.cpp"
 requires-python = ">=3.11"
 readme = "README.md"
-license = "AGPL-3.0-only"
+license = "PolyForm-Noncommercial-1.0.0"
 authors = [{ name = "Massimiliano Camillucci" }]
-license-files = ["LICENSE"]
+license-files = ["LICENSE.md", "NOTICE.md", "LICENSING.md"]
 keywords = ["transcription", "speech-recognition", "asr", "qwen3-asr", "llama.cpp", "vad", "subtitles"]
 classifiers = [
     "Development Status :: 3 - Alpha",

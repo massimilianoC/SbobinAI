@@ -27,16 +27,36 @@ from audio_transcript.domain.models import (
 from audio_transcript.domain.ports import SpeechDetector
 from audio_transcript.domain.segmentation import plan_chunks
 
+from .process import hidden_process
+
 MIN_SPLIT_SECONDS = 2.0
 # NVENC variable-bitrate quality for the preview render. Measured on a generated 1080p
 # clip scaled to 720p: cq 34 gave about the size of libx264 crf 26 at 0.6 dB lower PSNR.
 NVENC_CQ = 34
-_NVENC_PROBE: dict[str, bool] = {}
+_ENCODER_PROBE: dict[tuple[str, str], bool] = {}
+SYSTEM_ENCODERS = ("h264_videotoolbox", "h264_mf")  # macOS, Windows
+# Self-contained recordings only: FFmpeg looks at the content, not at the file name, and other
+# formats (playlists, scripts) can name further files or addresses.
+MEDIA_FORMATS = (
+    "3g2", "3gp", "aac", "ac3", "aiff", "amr", "ape", "asf", "asf_o", "au", "avi", "caf", "dts",
+    "eac3", "flac", "flv", "m4a", "matroska", "mj2", "mov", "mp3", "mp4", "mpeg", "mpegts",
+    "mpegvideo", "ogg", "w64", "wav", "webm", "wv",
+)  # fmt: skip
+
+
+def media_input(source: Path) -> list[str]:
+    """Input options for a recording that may come from anyone."""
+    return [
+        "-protocol_whitelist", "file", "-format_whitelist", ",".join(MEDIA_FORMATS),
+        "-i", str(source),
+    ]  # fmt: skip
 
 
 def _path_label(attempt: dict) -> str:
     if attempt["encoder"] == "libx264":
         return "the CPU encoder (libx264)"
+    if attempt["encoder"] in SYSTEM_ENCODERS:
+        return f"the system encoder ({attempt['encoder']})"
     return "NVENC with " + ("GPU decoding" if attempt["gpu_decode"] else "CPU decoding")
 
 
@@ -68,6 +88,7 @@ class FFmpegProcessor:
                     text=True,
                     timeout=10,
                     check=False,
+                    **hidden_process(),
                 )
             except FileNotFoundError as exc:
                 raise TranscriptionError(
@@ -94,7 +115,7 @@ class FFmpegProcessor:
             ":stream_disposition=attached_pic",
             "-of",
             "json",
-            str(source),
+            *media_input(source),
         ]
         result = _run(command, timeout=30, operation="probe media")
         try:
@@ -163,30 +184,42 @@ class FFmpegProcessor:
 
         The encoder list alone says nothing about a driver, a GPU or a free encode session.
         """
-        key = self.ffmpeg
-        if key not in _NVENC_PROBE:
+        return self._encoder_usable("h264_nvenc")
+
+    def system_encoder(self) -> str | None:
+        """The operating system's H.264 encoder, for an LGPL FFmpeg (it has no libx264)."""
+        try:
+            if " libx264 " in self._encoder_listing():
+                return None
+        except TranscriptionError:
+            return None
+        return next((name for name in SYSTEM_ENCODERS if self._encoder_usable(name)), None)
+
+    def _encoder_usable(self, encoder: str) -> bool:
+        key = (self.ffmpeg, encoder)
+        if key not in _ENCODER_PROBE:
             try:
-                _NVENC_PROBE[key] = " h264_nvenc " in self._encoder_listing() and (
+                _ENCODER_PROBE[key] = f" {encoder} " in self._encoder_listing() and (
                     subprocess.run(
                         [self.ffmpeg, "-v", "error", "-nostdin", "-f", "lavfi", "-i",
-                         "color=black:s=256x144:d=0.1", "-frames:v", "1", "-c:v", "h264_nvenc",
+                         "color=black:s=256x144:d=0.1", "-frames:v", "1", "-c:v", encoder,
                          "-f", "null", "-"],
-                        capture_output=True, timeout=60, check=False,
+                        capture_output=True, timeout=60, check=False, **hidden_process(),
                     ).returncode == 0
                 )  # fmt: skip
             except (OSError, subprocess.SubprocessError, TranscriptionError):
-                _NVENC_PROBE[key] = False
-        return _NVENC_PROBE[key]
+                _ENCODER_PROBE[key] = False
+        return _ENCODER_PROBE[key]
 
     def check_video_encoder(self) -> None:
         """Raise before inference when this FFmpeg build cannot render the MP4 preview.
 
-        Accepts libx264 or a working h264_nvenc, plus aac and mov_text. libx264 is checked
+        Accepts libx264, a working h264_nvenc or a working system encoder, plus aac and mov_text. libx264 is checked
         first so a machine with it never opens a GPU session just to answer this question.
         """
         listing = self._encoder_listing()
         missing = [n for n in ("aac", "mov_text") if f" {n} " not in listing]
-        if " libx264 " not in listing and not self.nvenc_usable():
+        if " libx264 " not in listing and not self.nvenc_usable() and self.system_encoder() is None:
             missing.insert(0, "libx264 or a working h264_nvenc")
         if missing:
             raise TranscriptionError(
@@ -195,7 +228,7 @@ class FFmpegProcessor:
             )
 
     def _video_attempts(self) -> list[dict]:
-        """Encoder chain, best first: GPU decode+scale+NVENC, CPU decode+NVENC, libx264."""
+        """Encoder chain, best first: GPU decode+scale+NVENC, CPU decode+NVENC, system or x264."""
         scale = "scale=-2:'min(720,ih)'"  # never upscales
         nvenc = [
             "-c:v", "h264_nvenc", "-preset", "p4", "-tune", "hq", "-rc", "vbr",
@@ -216,6 +249,15 @@ class FFmpegProcessor:
                     "codec": ["-vf", f"{scale},format=yuv420p", *nvenc],
                 }
             )  # fmt: skip
+        system = self.system_encoder()
+        if system is not None:
+            chain.append(
+                {
+                    "encoder": system, "gpu_decode": False, "pre": [],
+                    "codec": ["-vf", f"{scale},format=nv12", "-c:v", system, "-b:v", "1500k"],
+                }
+            )  # fmt: skip
+            return chain
         chain.append(
             {
                 "encoder": "libx264", "gpu_decode": False, "pre": [],
@@ -262,7 +304,7 @@ class FFmpegProcessor:
             command = [self.ffmpeg, "-v", "error", "-nostdin", "-y", *attempt["pre"]]
             if start_seconds:
                 command.extend(["-ss", _format_seconds(start_seconds)])
-            command.extend(["-i", str(source)])
+            command.extend(media_input(source))
             if subtitles is not None:
                 command.extend(["-i", str(subtitles)])
             command.extend(["-map", "0:v:0", "-map", "0:a:0"])
@@ -353,8 +395,7 @@ class FFmpegProcessor:
             "-nostdin",
             "-y",
             *(["-ss", _format_seconds(start_seconds)] if start_seconds else []),
-            "-i",
-            str(source),
+            *media_input(source),
             "-map",
             "0:a:0",
             "-vn",
@@ -489,8 +530,7 @@ class FFmpegProcessor:
             "error",
             "-nostdin",
             "-y",
-            "-i",
-            str(source),
+            *media_input(source),
             "-map",
             "0:a:0",
             "-vn",
@@ -539,7 +579,7 @@ class FFmpegProcessor:
         command = [self.ffmpeg, "-v", "error", "-nostdin", "-y"]
         if start_seconds:
             command.extend(["-ss", _format_seconds(start_seconds)])
-        command.extend(["-i", str(source), "-map", "0:a:0", "-vn"])
+        command.extend([*media_input(source), "-map", "0:a:0", "-vn"])
         if max_duration is not None:
             command.extend(["-t", _format_seconds(max_duration)])
         command.extend(["-ac", "1", "-ar", str(sample_rate)])
@@ -747,7 +787,11 @@ def _run_with_progress(
         try:
             with log.open("wb") as errors:
                 process = subprocess.Popen(
-                    full, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=errors
+                    full,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=errors,
+                    **hidden_process(),
                 )
                 try:
                     while True:
@@ -805,7 +849,12 @@ def _report(
 def _run(command: list[str], *, timeout: float, operation: str) -> subprocess.CompletedProcess[str]:
     try:
         result = subprocess.run(
-            command, capture_output=True, text=True, timeout=timeout, check=False
+            command,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            **hidden_process(),
         )
     except FileNotFoundError as exc:
         raise TranscriptionError(

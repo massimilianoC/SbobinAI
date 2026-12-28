@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -1058,6 +1059,39 @@ def _man_command(args) -> int:
     return EXIT_OK
 
 
+def _skills_command(args) -> int:
+    from .application import agent_skills
+
+    if args.install and args.remove:
+        return _fail(args.json, "usage", "choose --install or --remove, not both")
+    # The desktop package names its own command file; it needs no --config.
+    packaged = os.environ.get("SBOBINAI_COMMAND")
+    command = f'"{packaged or sys.executable}"' + ("" if packaged else " -m audio_transcript")
+    if args.install:
+        config = None if packaged else str((args.config or Path("config.local.toml")).resolve())
+        agents = agent_skills.install(command, climan.skill_text(command, config))
+    else:
+        ours = {str(place.file) for place in agent_skills.installed(command)}
+        gone = set(agent_skills.remove(command)) if args.remove else set()
+        agents = []
+        for place in agent_skills.places():
+            path = str(place.file)
+            state = "removed" if path in gone else "installed" if path in ours else "missing"
+            if state == "missing" and agent_skills.owner(place) is not None:
+                state = "kept"
+            agents.append({"agent": place.agent, "path": path, "state": state})
+    ok = all(item["state"] != "failed" for item in agents)
+    if args.json:
+        _print_json({"ok": ok, "command": "skills", "agents": agents})
+    else:
+        for item in agents:
+            detail = f" ({item['detail']})" if item.get("detail") else ""
+            print(f"{item['state']:10} {item['agent']}: {item['path']}{detail}")
+        if not agents:
+            print("No supported agent was found on this computer.")
+    return EXIT_OK if ok else EXIT_FAILED
+
+
 def main(argv: list[str] | None = None) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
     if not raw:
@@ -1083,6 +1117,8 @@ def main(argv: list[str] | None = None) -> int:
         return _help_command(parser, args)
     if command == "man":
         return _man_command(args)
+    if command == "skills":
+        return _skills_command(args)
     if command == "repl":
         from .repl import run_repl
 

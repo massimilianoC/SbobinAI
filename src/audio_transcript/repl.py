@@ -11,9 +11,7 @@ from pathlib import Path
 from . import __version__, clidoc
 
 # Subcommands that accept --config and --json (derived from the option catalogue).
-_TAKES_CONFIG = {
-    c.name for c in clidoc.COMMANDS if any(o.flags == ("--config",) for o in c.options)
-}
+TAKES_CONFIG = {c.name for c in clidoc.COMMANDS if any(o.flags == ("--config",) for o in c.options)}
 _TAKES_JSON = {c.name for c in clidoc.COMMANDS if any(o.flags == ("--json",) for o in c.options)}
 
 
@@ -129,7 +127,7 @@ def run_repl(config: Path | None = None, as_json: bool = False) -> int:
             print("ERROR: already inside the shell", file=sys.stderr)
             continue
         argv = [word, *rest]
-        if word in _TAKES_CONFIG and session_config is not None and "--config" not in rest:
+        if word in TAKES_CONFIG and session_config is not None and "--config" not in rest:
             argv += ["--config", str(session_config)]
         if as_json and word in _TAKES_JSON and "--json" not in rest:
             argv.append("--json")

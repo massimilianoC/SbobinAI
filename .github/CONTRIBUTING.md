@@ -59,12 +59,13 @@ The wizard's questions and messages live in one JSON file per language in
 
 ## Contributor License Agreement
 
-The project is dual-licensed (AGPL-3.0-only and a commercial license, see
-[COMMERCIAL-LICENSE.md](../docs/legal/COMMERCIAL-LICENSE.md)). To keep that possible,
+The project is source available under the
+[PolyForm Noncommercial License 1.0.0](../LICENSE.md), and the maintainer also sells
+[commercial licenses](../docs/legal/COMMERCIAL-LICENSE.md). To keep that possible,
 contributions can be merged only after the contributor agrees to the
 [Individual Contributor License Agreement](../docs/legal/CLA.md) (based on the Apache ICLA),
-which lets the maintainer license contributions under both the AGPL and
-commercial terms. A CLA check on pull requests records the agreement.
+which lets the maintainer license contributions under both. A CLA check on pull requests
+records the agreement.
 
 ## Reporting security issues
 

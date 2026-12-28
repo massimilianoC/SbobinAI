@@ -1,7 +1,8 @@
 # Contributor instructions
 
-This is a public open-source repository. Read this file first; it tells you where things
-are, how to run and verify them, and what must never be published.
+This is a public source-available repository; never call it "open source" (see
+[LICENSE.md](LICENSE.md), the unmodified PolyForm text: never edit it). Read this file first; it
+tells you where things are, how to run and verify them, and what must never be published.
 
 ## Orientation
 
@@ -13,7 +14,7 @@ are, how to run and verify them, and what must never be published.
 | Understand the design | `docs/architecture.md` |
 | See what really works, and where | README *Support status*, `docs/verification.md` |
 | Port to another system or GPU | `docs/multiplatform-porting.md` (status and missing steps) |
-| Find ideas not yet built | `docs/roadmap.md`, `docs/installer-plan.md` |
+| Find ideas not yet built | `docs/roadmap.md` |
 
 Code map, under `src/audio_transcript/`:
 
@@ -25,8 +26,10 @@ Code map, under `src/audio_transcript/`:
 | `application/pipeline.py` | Job orchestration, recovery, resume |
 | `application/backend_select.py` | Chooses CUDA, Metal, Vulkan or CPU |
 | `application/resources.py`, `config/resources.json` | Pinned downloads and their installation |
+| `application/agent_skills.py` | Installs the generated skill for the AI agents of the user |
 | `adapters/` | FFmpeg, llama.cpp HTTP client, speech detection, exports, monitoring |
-| `desktop/` | pywebview app; `runtime.py` also starts the server for `--manage-server` |
+| `packaging/` (repository root) | Desktop packages: `build.py`, pinned `sources.json`; guide in `docs/installer.md` |
+| `desktop/` | pywebview app; `packaged.py`, `setup_bridge.py` for the desktop package; `runtime.py` also starts the server for `--manage-server` |
 
 Common changes:
 
@@ -73,7 +76,7 @@ transcribed real queued sources into processed after success; retain failed,
 bounded, preparation-only and synthetic jobs in input. Delete an original only
 when the user explicitly chose `after_success = keep-audio` or `delete-all`, only
 after a complete full-length transcription, and for keep-audio only after the
-FLAC copy is verified; never delete external `--file` sources. The desktop GUI may preselect `delete-all` only for a queued copy it imported itself in the current session (the external original stays untouched); a file found in input defaults to keep. Keep metadata in process.
+FLAC copy is verified; never delete external `--file` sources. The desktop GUI always defaults to keep, also for copies it imported itself. Keep metadata in process.
 Write job state atomically and keep failures recoverable.
 Do not imply that coarse chunk times are word alignment or that model speaker
 labels are verified diarization. Never substitute synthetic text for inference.
@@ -105,8 +108,7 @@ verified, with dates.
 List user-visible changes under *Unreleased* in `docs/CHANGELOG.md`. At every
 release or published update, also add a short note in `docs/releases/` named
 `YYYY.MM.DD-<kind>` (for example `2026.11.16-feature`) and set the date as the
-version in `pyproject.toml` and `src/audio_transcript/__init__.py`. Short English
-and Italian announcement drafts go in the ignored `posts/` folder, never in Git.
+version in `pyproject.toml` and `src/audio_transcript/__init__.py`.
 
 ## Installing for a user
 
@@ -114,7 +116,8 @@ When asked to install SbobinAI on a machine (rather than develop it), follow
 the README "Installation" section for the user's system in order and stop at each problem instead of
 improvising. Ask which folder should hold models and runtimes; on Windows keep it off
 the system drive unless the user agrees, elsewhere propose the default `models/`. Show the download plan and sizes
-(`setup` prints them) and wait for consent before downloading; fetch models and
+(`setup` prints them) and wait for consent before downloading. The first start asks to
+accept the license: show it to the user and pass `--accept-license` only after their own yes; fetch models and
 runtimes only through `setup` and the pinned `config/resources.json`, never from other
 sources. Never commit or publish `config.local.toml`, media or outputs. Finish
 with `doctor`, then a short real check (`scripts/transcribe.cmd -MaxDuration 120

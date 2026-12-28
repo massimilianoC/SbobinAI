@@ -158,13 +158,13 @@ variables are in [runtime setup](runtime-setup.md#inference-backends-and-automat
 | Real transcription verified | Done (one machine) | **Missing** | Done |
 | `sbobinai.py` verified | Done | **Missing** | **Missing** |
 | CUDA installed by `setup` | - | **Missing** (Vulkan is used) | Separate PowerShell script |
-| Download and install with one command, without Git | **Missing** | **Missing** | **Missing** |
-| Desktop icon that opens the app | **Missing** | **Missing** | **Missing** |
+| Download and install without Git | [Desktop package](installer.md) | **Missing** | [Desktop package](installer.md) |
+| Desktop icon that opens the app | With the package | **Missing** | With the package |
 | GPU load in the monitor | **Missing** | NVIDIA only | NVIDIA only |
-| Hardware video encoder for the MP4 preview | **Missing** (uses the CPU) | NVIDIA only | NVIDIA only |
+| Hardware video encoder for the MP4 preview | Used when FFmpeg has no libx264 | NVIDIA only | NVIDIA only |
 | Signed package | **Missing** | **Missing** | **Missing** |
 
-The packaging steps are planned in the [installer plan](installer-plan.md).
+The desktop packages are described in the [installation guide](installer.md).
 
 ## Specification
 
@@ -236,8 +236,7 @@ config switch if a user wants per-backend versions.
 
 Same Python package everywhere; per-OS launchers (`scripts/transcribe.cmd`,
 `transcribe.sh`, macOS `.command`); FFmpeg from PATH or a pinned LGPL portable
-build per OS; portable bundles per OS/arch built by CI (see
-[distribution design](distribution-design.md), D0/D1).
+build per OS; portable bundles per OS/arch built by CI.
 
 ## Changes required in the current code
 
@@ -276,8 +275,7 @@ on Arm in the first multiplatform release.
 | P5 | macOS arm64 Metal + `transcribe.command`; verify on hardware | 2 days + hardware access | Medium |
 | P6 | Optional: MLX backend for Mac; ONNX/Windows ML for NPUs | 3–5 days each | Medium |
 
-This plan fits the one-step installer (D0) and portable bundles (D1) in the
-[distribution design](distribution-design.md): the installer becomes
+The installer becomes
 "detect → choose variant → download → verify".
 
 ## Sources

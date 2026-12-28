@@ -26,12 +26,13 @@ class LauncherTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
         self.config = self.root / "config.local.toml"
-        self.calls = []
+        self.calls, self.accepted = [], []
         for name, value in (
             ("ROOT", self.root),
             ("CONFIG", self.config),
             ("ensure_environment", lambda: None),
             ("ensure_ffmpeg", lambda _yes: None),
+            ("ensure_license", lambda accept: self.accepted.append(accept)),
             ("cli", self.fake_cli),
         ):
             patcher = patch.object(launcher, name, value)
@@ -55,6 +56,11 @@ class LauncherTests(unittest.TestCase):
         self.calls.clear()
         launcher.main([])
         self.assertEqual([call[0] for call in self.calls], ["setup", "wizard"])
+
+    def test_the_license_has_its_own_answer(self):
+        launcher.main(["install", "--yes"])
+        launcher.main(["install", "--accept-license"])
+        self.assertEqual(self.accepted, [False, True])  # consent to downloads is not enough
 
     def test_commands_get_the_config_and_the_server_only_when_needed(self):
         self.config.write_text("")

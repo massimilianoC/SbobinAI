@@ -5,18 +5,37 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 import socket
 import subprocess
 import time
 import urllib.error
-import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from .. import cli
 from ..adapters.desktop_media import hidden_process
+from ..adapters.loopback import open_local, session_key
 from ..application.backend_select import find_executable
+
+
+def server_environment(key: str) -> dict[str, str]:
+    """Settings of a server that only this process uses.
+
+    They are variables and not options: a llama.cpp build that lacks one ignores it, and the
+    key does not appear in the list of running programs.
+    """
+    return {
+        **os.environ,
+        "LLAMA_API_KEY": key,
+        "LLAMA_ARG_CORS_ORIGINS": "localhost",
+        "LLAMA_ARG_CORS_CREDENTIALS": "0",
+        "LLAMA_ARG_ENDPOINT_SLOTS": "0",
+        "LLAMA_ARG_UI": "0",
+        "LLAMA_ARG_WEBUI": "0",
+        "LLAMA_ARG_OFFLINE": "1",
+    }
 
 
 def verify_placement(text: str, selection) -> dict:
@@ -180,9 +199,15 @@ def managed_runtime(config, warn=None):
     ]
     if selection.backend == "cpu":
         args.extend(["--no-mmproj-offload", "-t", str(selection.threads or 1)])
-    with (logs / "server.log").open("w", encoding="utf-8") as log:
+    key = secrets.token_urlsafe(32)
+    with (logs / "server.log").open("w", encoding="utf-8") as log, session_key(key):
         process = subprocess.Popen(
-            args, cwd=selection.runtime_dir, stdout=log, stderr=log, **hidden_process()
+            args,
+            cwd=selection.runtime_dir,
+            stdout=log,
+            stderr=log,
+            env=server_environment(key),
+            **hidden_process(),
         )
         try:
             deadline = time.monotonic() + 600
@@ -192,7 +217,7 @@ def managed_runtime(config, warn=None):
                         "The model server exited during startup; see process/desktop-runtime/server.log"
                     )
                 try:
-                    with urllib.request.urlopen(
+                    with open_local(
                         f"http://127.0.0.1:{server.port}/health", timeout=2
                     ) as response:
                         ready = json.load(response).get("status") == "ok"

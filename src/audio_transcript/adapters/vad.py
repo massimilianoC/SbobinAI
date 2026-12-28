@@ -10,6 +10,7 @@ https://github.com/snakers4/silero-vad/blob/master/src/silero_vad/utils_vad.py
 from __future__ import annotations
 
 import math
+import os
 import re
 import subprocess
 import time
@@ -18,6 +19,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from audio_transcript.domain.models import TranscriptionError, VoiceActivity
+
+from .process import hidden_process
+
+# Official onnxruntime builds send usage events to Microsoft unless this is set before the
+# library loads (its Privacy.md). This project promises local processing: always off.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 SILERO_SAMPLE_RATE = 16000
 SILERO_WINDOW = 512
@@ -65,7 +72,7 @@ class SileroVadDetector:
         if not self.model_path.is_file():
             raise TranscriptionError(
                 f"Silero VAD model not found: {self.model_path}. Run "
-                "scripts/install-silero-vad.ps1 or choose another segmentation detector."
+                "'sbobinai setup' or choose another segmentation detector."
             )
         try:
             import numpy  # noqa: F401
@@ -185,7 +192,11 @@ class EnergyDetector:
     def check(self) -> None:
         try:
             result = subprocess.run(
-                [self.ffmpeg, "-version"], capture_output=True, timeout=10, check=False
+                [self.ffmpeg, "-version"],
+                capture_output=True,
+                timeout=10,
+                check=False,
+                **hidden_process(),
             )
         except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
             raise TranscriptionError(
@@ -251,7 +262,12 @@ class EnergyDetector:
         ]
         try:
             result = subprocess.run(
-                command, capture_output=True, text=True, timeout=3600, check=False
+                command,
+                capture_output=True,
+                text=True,
+                timeout=3600,
+                check=False,
+                **hidden_process(),
             )
         except FileNotFoundError as exc:
             raise TranscriptionError(

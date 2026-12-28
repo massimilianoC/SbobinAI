@@ -1,12 +1,13 @@
 # Individual Contributor License Agreement
 
 *Based on the Apache Software Foundation Individual Contributor License
-Agreement v2.2, adapted for this project. Version 1.0, 2026-10-02.*
+Agreement v2.2, adapted for this project. Version 1.2, 2026-12-28.*
 
 Thank you for your interest in SbobinAI (the "Project"), maintained by
 **Massimiliano Camillucci** (the "Maintainer"). To accept contributions while
-keeping the Project available both under the GNU AGPL-3.0-only and under
-separate commercial licenses, the Maintainer needs the following license from
+keeping the Project available both under the
+[PolyForm Noncommercial License 1.0.0](../../LICENSE.md) and under separate
+commercial licenses, the Maintainer needs the following license from
 each contributor. This agreement is for your protection as a contributor as
 well as the protection of the Maintainer and the Project's users; it does not
 change your rights to use your own Contributions for any other purpose.
@@ -32,7 +33,8 @@ title and interest in and to your Contributions.
    irrevocable copyright license to reproduce, prepare derivative works of,
    publicly display, publicly perform, **sublicense and distribute** Your
    Contributions and such derivative works, **under any license terms,
-   including the GNU AGPL-3.0 and proprietary commercial licenses**.
+   including the PolyForm Noncommercial License, its later versions and
+   proprietary commercial licenses**.
 
 3. **Grant of Patent License.** Subject to the terms of this Agreement, You
    grant to the Maintainer and to recipients of software distributed by the

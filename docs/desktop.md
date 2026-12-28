@@ -2,8 +2,8 @@
 
 **Date:** 2026-11-05, revised 2026-11-16 (release [2026.11.16-critical](releases/2026.11.16-critical.md))  
 **Role:** User guide and implementation boundaries  
-**Status:** Windows desktop preview, beta on macOS (Apple Silicon); Linux inference and packaged releases
-are not verified. See [verification](verification.md#guided-desktop-preview-2026-11-05)
+**Status:** Windows desktop preview, beta on macOS (Apple Silicon); Linux inference
+is not verified. See [verification](verification.md#guided-desktop-preview-2026-11-05)
 and the [latest real-run evidence](verification.md#desktop-model-start-close-confirmation-and-live-feedback-2026-11-13).
 
 ## Reading paths
@@ -45,31 +45,9 @@ English; it does not yet inherit the console wizard's localized labels.
 
 ## Distribution status
 
-**Clarification, 2026-11-05:** the built `.whl` is an installable Python package,
-not a clean-machine desktop installer. It can be installed on another prepared
-machine, but does not provision Python, FFmpeg, WebView2, models, the inference
-runtime or machine-local configuration. `desktop.cmd` explicitly requires the
-project's existing virtual environment. The repository checkout is not required
-by the wheel itself; its dependencies and resource configuration are required.
-
-The requested next deliverable is a Windows installer/bootstrap executable:
-choose app and resource folders, show disk/download requirements, ask consent,
-provision pinned resources, create configuration/shortcuts, run doctor and open
-the existing GUI. This remains **proposed, not implemented**. A practical design
-bundles a private Python interpreter plus Python dependencies with the app,
-instead of installing Python globally or requiring pip on the destination PC.
-The model and accelerator runtime can then be downloaded through setup and the
-extended pinned manifest after explicit approval. WebView2 must be checked before
-starting a GUI that depends on it. NVIDIA drivers remain a detected prerequisite,
-not an automatically installed component.
-
-Packaging must also replace the development worker invocation
-`sys.executable -m audio_transcript.desktop.worker` with a bundled-worker entry
-or executable dispatch mode, include lazy adapters/assets, remove checkout-script
-assumptions and test lifecycle/configuration with no repository or development
-environment present. Existing GUI/CLI tests do not establish clean-machine setup.
-Build/signing/release and install-repair/uninstall behavior require separate
-acceptance. See [D0/D1](distribution-design.md#d0--one-step-bootstrap-installer-prerequisite-of-d1).
+**Update, 2026-12-28:** packages for Apple Silicon and Windows bring their own Python and guided
+setup; see [Install, move and remove the desktop package](installer.md). Without them the
+app runs from the project environment described above.
 
 ## The guided steps
 
@@ -112,15 +90,12 @@ Screenshots from one real run: [1 recording](images/step-1-recording.png),
 
 The preview is intentionally **single-file**. The existing CLI supports batch
 transcription; multiple-file GUI selection and shared batch settings are deferred.
-The retention default (2026-11-05) depends on how the file
-reached the queue. A recording **imported through the picker in this session**
-defaults to **delete the queued copy after success**; the recap and final start
-button name that action, and the original chosen in the picker is untouched. A
-file that was **already in input** (including one picked from inside input)
-defaults to **Keep**, i.e. archive in `processed`; choosing delete for it shows a
-warning that it may be the only copy. The origin is remembered per session: after
-a restart an earlier import counts as already queued. A future batch mixing both
-kinds must default to keep. Any bounded selection forces retention; failures, incomplete jobs
+Every recording defaults to **Keep** (2026-12-23): after success it is archived in
+`processed`. Deleting is an explicit choice in step 3; the recap and the start button then
+name it. For a copy imported in this session the original chosen in the picker is
+untouched; for a file already in input a warning says that it may be the only copy.
+**Open my recordings folder** in step 1 shows where the files are.
+Any bounded selection forces retention; failures, incomplete jobs
 and mock inference also retain input. Selected audio deliveries must pass codec
 and duration verification before the queued copy can be deleted. The CLI default
 remains keep-all, and its legacy keep-audio policy still requires verified FLAC.
@@ -322,6 +297,16 @@ moves its neighbours. It fits 1100x830 without page scroll; below 900 px it
 becomes one column, and for audio-only media there is no picture box and the
 subtitle box is larger.
 
+**Playback speed:** 1x, 1.25x, 1.5x or 2x, with the voice pitch kept. The choice stays
+for every recording reviewed until the window closes. Keyboard: Space plays or pauses,
+left and right arrows jump 5 seconds, `<` and `>` change the speed.
+
+**Subtitle density:** *Relaxed* keeps one cue per audio chunk, *Standard* uses up to two
+lines of about 42 characters and *Dense* one short line. The change is immediate and
+needs no new transcription. **Save SRT + VTT** writes `transcript.standard.*` or
+`transcript.dense.*` in the result folder; the original files never change. Times inside
+a chunk are estimated from the length of the text, not aligned to the words.
+
 Subtitle timing follows audio chunks of up to about 15 seconds; it is not word
 alignment. Leaving the step releases the media and the served file, so playback
 never blocks a later archive or deletion. Media is served by a loopback-only
@@ -330,13 +315,11 @@ HTTP server with a random token, one file at a time, with Range support.
 ## Implementation and limits
 
 The acceptance contract is [GUI-01–GUI-09](specification.md#guided-desktop-contract).
-The original alternatives and current scope are recorded in
-[distribution design](distribution-design.md#guided-desktop-workflow-review).
 
 | Component | Responsibility |
 | --- | --- |
 | `desktop/assets/` | Local HTML/CSS/JavaScript: guided steps, range selection, live map, close dialog and event projection; no third-party web assets |
-| `desktop/bridge.py` | Narrow native bridge: queue selection with origin-based retention default, recap validation, import, background waveform with cancellation and cache, worker lifecycle, live state (chunk plan and states, preparation steps, heartbeat), checkpoint text preview, close confirmation with a forced stop of the worker tree, result-folder opening and review playback candidates |
+| `desktop/bridge.py` | Narrow native bridge: queue selection, keep-by-default retention, recap validation, import, background waveform with cancellation and cache, worker lifecycle, live state (chunk plan and states, preparation steps, heartbeat), checkpoint text preview, close confirmation with a forced stop of the worker tree, result-folder opening and review playback candidates |
 | `desktop/results.py` | Honest file checks and queued-file outcome for the results screen |
 | `desktop/playback.py` | Loopback token-protected single-file media server with Range support for the review step |
 | `desktop/worker.py` | Same processor/backend/exporter, pipeline, process lock, session, JSONL events and checkpoints as the CLI |
@@ -359,9 +342,8 @@ visible and runtime details are recorded in normal reports/events. No new
 platform/backend is claimed supported based on GUI portability alone.
 
 Deferred: video thumbnails, GUI batch, cancelling a run without
-closing the window, localized UI, packaged installers/portable bundles, code signing,
-real Linux acceptance. This preview runs from
-the installed project environment rather than a standalone executable bundle.
+closing the window, localized UI, Linux package, code signing,
+real Linux acceptance.
 
 ## Verification
 

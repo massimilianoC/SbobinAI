@@ -387,6 +387,12 @@ try {
         )
         $argumentLine = (($arguments | ForEach-Object { ConvertTo-QuotedWindowsArgument ([string]$_) }) -join ' ')
         Remove-Item -LiteralPath $failurePath -Force -ErrorAction SilentlyContinue
+        # Inherited by the server; a build that lacks one of these settings ignores it.
+        $env:LLAMA_ARG_CORS_ORIGINS = 'localhost'
+        $env:LLAMA_ARG_CORS_CREDENTIALS = '0'
+        $env:LLAMA_ARG_ENDPOINT_SLOTS = '0'
+        $env:LLAMA_ARG_UI = '0'
+        $env:LLAMA_ARG_WEBUI = '0'
         $started = Start-Process -FilePath $executablePath -ArgumentList $argumentLine `
             -WorkingDirectory $RuntimeDirectory -RedirectStandardOutput $stdoutPath `
             -RedirectStandardError $stderrPath -WindowStyle Hidden -PassThru

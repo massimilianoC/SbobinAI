@@ -252,9 +252,8 @@ temporary directories and generated media only; the operational queue and
   lines that are valid JSON but not events, instead of aborting the monitored
   run; a configured language missing from the six-entry dropdown (for example
   Japanese) left the selector blank and broke the recap, so it is now added as an
-  option; launcher messages are clearer. The superseded keep-all wording in the
-  [distribution design](distribution-design.md#proposed-requirements-and-coverage)
-  GUI-04 row is labelled and points to GUI-08.
+  option; launcher messages are clearer. The superseded keep-all wording of
+  GUI-04 is labelled and points to GUI-08.
 - **Not run:** `scripts/check-desktop-ui.py` was not re-run in this pass, so the
   real-WebView evidence above predates the final edits to `app.js`; the changed file passes
   `node --check` only. Re-run it before relying on the UI.
@@ -551,3 +550,91 @@ Private operational files remain excluded from version control.
 Revision: 2026-10-02. Added the latest local full-run report status.
 2026-10-02 (later): added segmentation/recovery tests, the bounded model
 comparison and the completed full-recording run.
+
+## Linux container and review tools (2026-12-23, unreleased)
+
+- **Linux x64, CPU:** Debian 12 container, Python 3.12, limited to 6 CPUs and 8 GB, no GPU.
+  `sbobinai.py install --yes` from an empty folder took 115 s including 2.9 GB of downloads;
+  `doctor` and all unit tests passed. One synthetic Italian recording of 13.8 s was
+  transcribed correctly in 12.5 s. That run used 12 threads on 6 allowed CPUs; the thread
+  count now follows the container limit, and the effect on speed is **not measured**.
+- **Review step:** `check-desktop-ui.py` passed on macOS with the speed buttons and keyboard
+  shortcuts, before subtitle density and the new style were added.
+- **Subtitle density and the Sbobina style:** unit tests, plus the real page rendered in
+  headless Chrome with a fake bridge (steps 1, 4, 5 and 6 fit the default window). **Not
+  verified** in the real desktop window. The screenshots in `docs/images` show the old style.
+
+## Desktop package (2026-12-23, unreleased)
+
+One Apple M4 Max with macOS 27.2, commands without a window, `PATH` limited to `/usr/bin:/bin`,
+synthetic Italian speech of 100 s and a public-domain English speech of 11 s:
+
+- Install of the Light model with downloads in 60 s; the Quality model from existing files.
+- Installer killed during a download, then resumed; a damaged and a missing file repaired.
+- Transcription: 100 s of audio in 2.7 s (Light) and 4.8 s (Quality) of inference.
+- The folder was moved, then a transcription ran with only loopback network and with writes
+  allowed only inside the folder. `curl` failed under the same rules.
+- Uninstall: data identical by hash, a foreign file left and named, nothing else left. A new
+  install adopted the data; the second uninstall, with the typed word, removed everything.
+- onnxruntime telemetry: with default settings the library created a device identifier and
+  the request cache named a Microsoft event address; with the switch, neither appeared.
+- Pages rendered in headless Chrome, and in WebKit without a window.
+
+**Not verified:** the whole flow in a real window (Gatekeeper, folder picker, handover from
+setup to the app, uninstaller window), other Macs, any Windows run.
+
+## Desktop package for 2026.12.28 (2026-12-28)
+
+Same Apple M4 Max with macOS 27.2, package built from an empty download folder, commands
+without a window, light model:
+
+- Install refused without `--accept-license`; then completed in 52 s with 1.03 GB of downloads.
+- A transcription with an unreachable system proxy set; no process left afterwards.
+- A damaged model file found and repaired; a different accepted license text asked again.
+- Uninstall kept the recordings and transcripts.
+- The license dialog in headless Chrome with a fake bridge, at 820 and 900 px of width.
+
+The Windows package, on a Windows 11 virtual machine (8 threads, 16 GB, no graphics card,
+Visual C++ runtime 14.52), also without a window and with the light model:
+
+- Same steps: refusal, install in about a minute and a half with 1.12 GB of downloads, `doctor`,
+  a real transcription, repair, and uninstall with the recordings kept. No process left.
+- A Microsoft Defender scan of the extracted package found nothing.
+- NumPy without its private `msvcp140.dll` loads the file of the installed runtime.
+- **Defect found and fixed:** with every file marked as downloaded, as after a browser download,
+  .NET refused the window library and setup did not open. The package now carries the .NET
+  setting for this case, and the library loads from marked files.
+
+Real use of the Windows package, same day: installed from a ZIP marked as downloaded, then a
+recording of 56 min 51 s with the light model on 8 CPU threads completed with 293 of 293 chunks:
+24.5 s of preparation and 604.6 s of transcription. The same recording on the Mac with the
+quality model (2026-12-23) took 9.7 s and 131.2 s. Both are in the
+[README](../README.md#measured-speed-apple-gpu-and-cpu-only).
+
+Quick start and agent skill, same day, light model:
+
+- The app page in headless Chrome with the real bridge and model, on the Mac: one click on
+  **I'm in a hurry** transcribed the queue, kept the originals and opened the results folder.
+  With a damaged file in the queue the others were completed and the damaged one was named.
+- The `sbobinai` command of the package transcribed a file outside the installation on both
+  systems. Setup wrote the skill for the three agents and the uninstaller removed it.
+- With the skill in the folder of a project, Claude Code 2.1.358 and Codex 0.177.1 answered
+  with the right command. Antigravity was not signed in: its folder follows its documentation.
+
+**Not verified:** Gatekeeper and SmartScreen on a downloaded copy, a computer without the
+Visual C++ runtime, graphics cards on Windows, other Macs.
+
+## Windows desktop package (2026-12-23, unreleased)
+
+Windows 11 virtual machine, 8 threads of a Ryzen 9 3900X, 16 GB, no graphics card.
+
+- Setup recommended Light and all five checks passed. Installing a newer package over it kept
+  the data and downloaded nothing (19 s).
+- **Defect found and fixed:** with automatic language every chunk of the 0.6B model was
+  rejected, because llama.cpp reports the language of that model as reasoning. After the fix a
+  57-minute recording completed with 293 of 293 chunks in 9 min 37 s. No reference text, so
+  its accuracy is not measured.
+- **Defect found and fixed:** setup run as administrator left a folder that the app could not
+  open in the normal session.
+- **Not verified:** the uninstaller window, SmartScreen on a downloaded copy, and any
+  graphics card.

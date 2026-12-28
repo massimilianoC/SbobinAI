@@ -4,6 +4,7 @@ Run separately from headless tests: python scripts/check-desktop-ui.py
 Opens a temporary desktop window, exercises the guided steps (including the
 automatic waveform, the MP4 chip and the optional review step with a real media
 element), then closes it. Does not use private recordings or download models.
+The window takes the focus: run it on a machine nobody is using.
 """
 
 from __future__ import annotations
@@ -96,6 +97,7 @@ def capture_window(window, name):
 def main() -> int:
     import webview
 
+    from audio_transcript.desktop import acceptance
     from audio_transcript.desktop.bridge import DesktopBridge
 
     with tempfile.TemporaryDirectory(prefix="sbobinai-ui-check-") as directory:
@@ -116,6 +118,7 @@ def main() -> int:
             ),
             encoding="utf-8",
         )
+        acceptance.record(root)
         bridge = DesktopBridge(config)
         window = webview.create_window(
             "SbobinAI — integration check",
@@ -306,6 +309,46 @@ def main() -> int:
                 "document.getElementById('subtitle').textContent='';cueIndex=-1;document.querySelectorAll('#cues li.active').forEach(e=>e.classList.remove('active'))"
             )
 
+        def speed_and_keys():
+            """Speed buttons and keyboard shortcuts act on the real media element."""
+
+            def key(name, target="document.body"):
+                window.evaluate_js(
+                    f"{target}.dispatchEvent(new KeyboardEvent('keydown',"
+                    f"{{key:{json.dumps(name)},bubbles:true,cancelable:true}}))"
+                )
+
+            rate = "document.getElementById('player').playbackRate"
+            paused = "document.getElementById('player').paused"
+            pressed = "[...document.querySelectorAll('[data-speed][aria-pressed=true]')].map(b=>b.dataset.speed).join()"
+            window.evaluate_js("document.querySelector('[data-speed=\"1.5\"]').click()")
+            assert window.evaluate_js(rate) == 1.5 and window.evaluate_js(pressed) == "1.5"
+            key(">")
+            key(">")
+            assert window.evaluate_js(rate) == 2, "the speed stops at 2x"
+            window.evaluate_js("document.getElementById('player').pause()")
+            wait(paused)
+            key(" ")
+            wait("!" + paused)
+            key(" ")
+            wait(paused)
+            # A trimmed selection played from the original starts at its offset, not at zero.
+            position = "(document.getElementById('player').currentTime-currentCandidate().offset)"
+            window.evaluate_js(
+                "document.getElementById('player').currentTime=currentCandidate().offset+1"
+            )
+            wait(f"Math.abs({position}-1)<0.1")
+            key("ArrowLeft")
+            print(
+                "review position after a 5 s jump back:", window.evaluate_js(position), flush=True
+            )
+            wait(f"Math.abs({position})<0.1")
+            key(" ", "document.querySelector('[data-speed=\"2\"]')")
+            assert window.evaluate_js(paused), "Space on a button must not also start playback"
+            for _ in range(4):
+                key("<")
+            assert window.evaluate_js(rate) == 1 and window.evaluate_js(pressed) == "1"
+
         def check_review(expect_video):
             assert window.evaluate_js("!document.getElementById('review-open').hidden")
             window.evaluate_js("document.getElementById('review-open').click()")
@@ -357,6 +400,7 @@ def main() -> int:
             assert window.evaluate_js(
                 "document.getElementById('review-source').textContent.startsWith('Playing')"
             )
+            speed_and_keys()
             window.evaluate_js("document.getElementById('review-back').click()")
             wait("!document.querySelector('[data-step=\"5\"]').hidden")
             assert window.evaluate_js(
@@ -436,8 +480,8 @@ def main() -> int:
                 subprocess.run(
                     [
                         "ffmpeg", "-v", "error", "-y",
-                        "-f", "lavfi", "-i", "testsrc=size=1920x1080:rate=10:duration=120",
-                        "-f", "lavfi", "-i", "sine=frequency=330:duration=120",
+                        "-f", "lavfi", "-i", "testsrc=size=1920x1080:rate=10:duration=480",
+                        "-f", "lavfi", "-i", "sine=frequency=330:duration=480",
                         "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
                         "-c:a", "aac", "-shortest", str(video),
                     ],

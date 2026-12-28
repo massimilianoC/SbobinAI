@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from ..application.backend_select import DeviceListing, find_executable, parse_devices
+from .process import hidden_process
 
 LIST_DEVICES_TIMEOUT = 30.0
 
@@ -31,6 +32,7 @@ def list_devices(runtime_dir: Path, timeout: float = LIST_DEVICES_TIMEOUT) -> De
             timeout=timeout,
             cwd=str(runtime_dir),
             errors="replace",
+            **hidden_process(),
         )
     except subprocess.TimeoutExpired:
         return DeviceListing(error=f"--list-devices timed out after {timeout:g} s")
@@ -50,7 +52,12 @@ def nvidia_gpu_present(timeout: float = 15.0) -> bool:
         return False
     try:
         result = subprocess.run(
-            [located, "-L"], capture_output=True, text=True, timeout=timeout, errors="replace"
+            [located, "-L"],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            errors="replace",
+            **hidden_process(),
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -93,6 +100,24 @@ def physical_cores() -> int | None:
         return None
 
 
+def cpu_limit(cgroup: Path = Path("/sys/fs/cgroup")) -> int | None:
+    """CPUs this process may use on Linux (affinity and container quota); None when unknown."""
+    if not sys.platform.startswith("linux"):
+        return None
+    limits = [len(os.sched_getaffinity(0))]
+    try:
+        quota, period = (cgroup / "cpu.max").read_text(encoding="ascii").split()
+        if quota != "max":
+            limits.append(max(1, int(quota) // int(period)))
+    except (OSError, ValueError, ZeroDivisionError):
+        pass  # no cgroup v2 quota: the affinity alone counts
+    return min(limits)
+
+
 def default_cpu_threads() -> int:
-    """Threads for CPU inference: physical cores, else half the logical processors."""
-    return physical_cores() or max(1, (os.cpu_count() or 2) // 2)
+    """Threads for CPU inference: physical cores, else half the logical processors.
+
+    Never more than the CPUs a container may use: extra threads only wait for each other.
+    """
+    threads = physical_cores() or max(1, (os.cpu_count() or 2) // 2)
+    return min(threads, cpu_limit() or threads)

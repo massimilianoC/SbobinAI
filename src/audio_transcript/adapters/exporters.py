@@ -11,7 +11,7 @@ from audio_transcript.domain.models import Transcript, TranscriptionError
 from audio_transcript.fsutil import replace_with_retry
 
 
-def _atomic_text(path: Path, text: str) -> None:
+def atomic_text(path: Path, text: str) -> None:
     temporary: str | None = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -33,6 +33,27 @@ def _timestamp(seconds: float, separator: str) -> str:
     minutes_total, second = divmod(seconds_total, 60)
     hour, minute = divmod(minutes_total, 60)
     return f"{hour:02d}:{minute:02d}:{second:02d}{separator}{millis:03d}"
+
+
+def subtitle_documents(segments, note: str = "") -> tuple[str, str]:
+    """SRT and VTT text for ordered cues; ``note`` becomes a VTT comment (SRT has none)."""
+    srt: list[str] = []
+    vtt: list[str] = ["WEBVTT", ""]
+    if note:
+        vtt.extend([f"NOTE {note}", ""])
+    for index, segment in enumerate(segments, 1):
+        # Cue blocks cannot contain blank lines; normalize these only in subtitles.
+        text = "\n".join(line.strip() for line in segment.text.splitlines() if line.strip())
+        if segment.speaker:
+            speaker = " ".join(segment.speaker.split())
+            text = f"[{speaker}] {text}"
+        start, end = segment.start, segment.end
+        srt.extend([str(index), f"{_timestamp(start, ',')} --> {_timestamp(end, ',')}", text, ""])
+        # Escape WebVTT markup characters to preserve literal transcript text.
+        escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        times = f"{_timestamp(start, '.')} --> {_timestamp(end, '.')}"
+        vtt.extend([str(index), times, escaped, ""])
+    return "\n".join(srt) + ("\n" if srt else ""), "\n".join(vtt) + "\n"
 
 
 class FileExporter:
@@ -80,37 +101,13 @@ class FileExporter:
         ]
         markdown.extend(f"> {warning}" for warning in payload["warnings"])
         markdown.append("")
-        srt: list[str] = []
-        vtt: list[str] = ["WEBVTT", ""]
-        for index, segment in enumerate(transcript.segments, 1):
-            # Cue blocks cannot contain blank lines; normalize these only in subtitles.
-            text = "\n".join(line.strip() for line in segment.text.splitlines() if line.strip())
-            if segment.speaker:
-                speaker = " ".join(segment.speaker.split())
-                text = f"[{speaker}] {text}"
+        srt, vtt = subtitle_documents(transcript.segments)
+        for segment in transcript.segments:
             markdown.extend(
                 [
                     f"## {_timestamp(segment.start, '.')} – {_timestamp(segment.end, '.')}",
                     "",
                     segment.text,
-                    "",
-                ]
-            )
-            srt.extend(
-                [
-                    str(index),
-                    f"{_timestamp(segment.start, ',')} --> {_timestamp(segment.end, ',')}",
-                    text,
-                    "",
-                ]
-            )
-            # Escape WebVTT markup characters to preserve literal transcript text.
-            vtt_text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            vtt.extend(
-                [
-                    str(index),
-                    f"{_timestamp(segment.start, '.')} --> {_timestamp(segment.end, '.')}",
-                    vtt_text,
                     "",
                 ]
             )
@@ -132,9 +129,9 @@ class FileExporter:
             + "\n",
             "transcript.txt": plain + ("\n" if plain else ""),
             "transcript.md": "\n".join(markdown),
-            "transcript.srt": "\n".join(srt) + ("\n" if srt else ""),
-            "transcript.vtt": "\n".join(vtt) + "\n",
+            "transcript.srt": srt,
+            "transcript.vtt": vtt,
             "report.json": json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
         }
         for filename, content in artifacts.items():
-            _atomic_text(destination / filename, content)
+            atomic_text(destination / filename, content)

@@ -23,6 +23,7 @@ from audio_transcript.application.delivery import CANONICAL_FILES
 from audio_transcript.application.layout import parse_version_folder, version_folder_name
 from audio_transcript.application.pipeline import TranscriptionPipeline
 from audio_transcript.config import DEFAULT_OUTPUT_FORMATS, load_config, parse_output_formats
+from audio_transcript.desktop import acceptance
 from audio_transcript.desktop.bridge import DesktopBridge, selection_options
 from audio_transcript.desktop.playback import PlaybackServer
 from audio_transcript.desktop.results import (
@@ -147,6 +148,7 @@ class DesktopContractTests(unittest.TestCase):
     def bridge(self):
         config_path = self.root / "config.toml"
         config_path.write_text('backend = "mock"\nvad = "none"\n', encoding="utf-8")
+        acceptance.record(self.root)
         bridge = DesktopBridge(config_path)
         bridge._config = make_config(self.root)
         return bridge
@@ -381,7 +383,7 @@ class DesktopMediaTests(unittest.TestCase):
             process = subprocess.run(
                 [sys.executable, "-m", "audio_transcript.desktop.worker"],
                 input=json.dumps(
-                    {"config": str(config), "source": str(source), "overrides": overrides}
+                    {"config": str(config), "sources": [str(source)], "overrides": overrides}
                 ),
                 capture_output=True,
                 text=True,
@@ -409,6 +411,7 @@ class DesktopReviewTests(unittest.TestCase):
         self.root = Path(self.temp.name).resolve()
         config_path = self.root / "config.toml"
         config_path.write_text('backend = "mock"\nvad = "none"\n', encoding="utf-8")
+        acceptance.record(self.root)
         self.bridge = DesktopBridge(config_path)
         self.bridge._config = make_config(self.root)
         self.bridge._processor = FakeProcessor(chunk_count=10)
@@ -429,8 +432,8 @@ class DesktopReviewTests(unittest.TestCase):
             result = self.bridge.import_file()
         return next(f for f in result["files"] if f["id"] == result["imported_id"])
 
-    # ---- Change 1: retention default depends on how the file reached the queue
-    def test_found_file_defaults_to_keep_and_imported_copy_to_delete(self):
+    # ---- Change 1: every recording is kept unless the user chooses otherwise
+    def test_found_and_imported_files_default_to_keep(self):
         found = self.queue / "found.wav"
         found.write_bytes(b"already here")
         self.assertEqual(self.select(found)["default_after_success"], "keep-all")
@@ -439,7 +442,9 @@ class DesktopReviewTests(unittest.TestCase):
         external.write_bytes(b"outside the queue")
         entry = self.pick(external)
         selected = self.bridge.select(entry["id"])
-        self.assertEqual(selected["default_after_success"], "delete-all")
+        self.assertEqual(
+            (selected["default_after_success"], selected["imported"]), ("keep-all", True)
+        )
         self.assertEqual(external.read_bytes(), b"outside the queue")
         self.assertEqual(self.select(found)["default_after_success"], "keep-all")
 
@@ -672,6 +677,21 @@ class DesktopReviewTests(unittest.TestCase):
             labels,
             ["the 720p preview video", "the exported MP3 audio", "the exported FLAC audio"],
         )
+
+    def test_shorter_subtitles_are_saved_beside_unchanged_originals(self):
+        _, output = self.finished_job()
+        original = (output / "transcript.json").read_bytes()
+        (output / "transcript.srt").write_text("original", encoding="utf-8")
+        self.assertEqual(set(self.bridge.playback()["densities"]), {"standard", "dense"})
+        saved = self.bridge.save_subtitles("dense")["files"]
+        self.assertEqual(saved, ["transcript.dense.srt", "transcript.dense.vtt"])
+        self.assertIn("second cue", (output / saved[0]).read_text(encoding="utf-8"))
+        self.assertIn("estimated", (output / saved[1]).read_text(encoding="utf-8"))
+        self.assertEqual((output / "transcript.srt").read_text(encoding="utf-8"), "original")
+        self.assertEqual((output / "transcript.json").read_bytes(), original)
+        for name in ("../dense", "relaxed", None):
+            with self.assertRaises(ValueError):
+                self.bridge.save_subtitles(name)
 
     def test_bounded_selection_plays_from_the_offset_and_stops_at_its_end(self):
         source, output = self.finished_job(start=3.0, length=4.0)
@@ -1255,7 +1275,7 @@ class VideoEncoderChainTests(unittest.TestCase):
         calls = []
         processor._encoder_listing = lambda: " V....D h264_nvenc x"
         with (
-            patch.dict("audio_transcript.adapters.ffmpeg._NVENC_PROBE", clear=True),
+            patch.dict("audio_transcript.adapters.ffmpeg._ENCODER_PROBE", clear=True),
             patch("audio_transcript.adapters.ffmpeg.subprocess.run") as run,
         ):
             run.side_effect = lambda *a, **k: calls.append(a) or SimpleNamespace(returncode=1)
@@ -1405,6 +1425,7 @@ class DesktopFeedbackTests(unittest.TestCase):
         self.root = Path(self.temp.name).resolve()
         config_path = self.root / "config.toml"
         config_path.write_text('backend = "mock"\nvad = "none"\n', encoding="utf-8")
+        acceptance.record(self.root)
         self.bridge = DesktopBridge(config_path)
         self.bridge._config = make_config(self.root)
         self.bridge._processor = FakeProcessor(chunk_count=10)
@@ -1646,6 +1667,7 @@ class LiveProgressTests(unittest.TestCase):
     def bridge(self):
         config_path = self.root / "config.toml"
         config_path.write_text('backend = "mock"\nvad = "none"\n', encoding="utf-8")
+        acceptance.record(self.root)
         bridge = DesktopBridge(config_path)
         bridge._config = make_config(self.root)
         return bridge

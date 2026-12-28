@@ -1,12 +1,17 @@
 # SbobinAI
 
-> **Status: open source, alpha. Expect changes.** The most tested path is
+<p align="center"><img src="docs/brand/sbobina.svg" width="420" alt="Sbobina, the SbobinAI mascot: a snake made of cassette tape"></p>
+
+> **Status: source available, alpha. Expect changes.** The most tested path is
 > **Windows 11 + an NVIDIA GPU (CUDA)**. **macOS on Apple Silicon (Metal)** is beta;
-> Linux, AMD and Intel GPUs are untested. There is no graphical installer yet: one
-> Python command sets everything up. Details in [Support status](#support-status).
+> Linux, AMD and Intel GPUs are untested. A [desktop package](docs/installer.md)
+> with guided setup exists for Apple Silicon and Windows; one Python command also sets
+> everything up from the source. Details in [Support status](#support-status).
+> Free for personal, nonprofit, school and government use; commercial use needs a
+> [commercial license](#license).
 >
-> **Latest release: [2026.12.23-feature](docs/releases/2026.12.23-feature.md)**:
-> runs on Macs with Apple Silicon, and one command installs and starts it. See
+> **Latest release: [2026.12.28-feature](docs/releases/2026.12.28-feature.md)**: desktop packages
+> for Apple Silicon and Windows, security fixes and a new license. Updating is recommended. See
 > [What's new](#whats-new).
 
 ![SbobinAI desktop preview: results screen of a real run, with the verified files](docs/images/step-5-results.png)
@@ -46,6 +51,53 @@ VTT, JSON) plus a readable run report.
   different settings becomes a separate version with model, settings, timings,
   completion and an (uncalibrated) confidence score.
 - **Private.** Everything runs locally. No cloud API, no account, no telemetry.
+
+## Measured speed: Apple GPU and CPU only
+
+The same recording of 56 min 51 s, 293 of 293 chunks transcribed in both runs, no retries.
+Times come from the `report.json` of each run.
+
+| | Apple GPU (Metal) | CPU only |
+| --- | --- | --- |
+| Computer | Apple M4 Max, 36 GB, macOS 27 | Windows 11 virtual machine, 8 cores of a Ryzen 9 3900X, 16 GB, no graphics card |
+| Model | Quality, Qwen3-ASR 1.7B Q8 | Light, Qwen3-ASR 0.6B Q8 |
+| Audio preparation and speech detection | 9.7 s | 24.5 s |
+| Transcription | 2 min 11 s | 10 min 5 s |
+| **Total** | **2 min 21 s** | **10 min 29 s** |
+| **Speed** | **24x real time** | **5.4x real time** |
+| One hour of audio, at the same speed | about 2 min 30 s | about 11 min |
+
+One run each (23 and 28 December 2026). The start of the model is not included. The models
+are different, each the one that setup recommends for that computer, so this does not compare
+the two chips. Accuracy was not measured: there is no reference text for this recording.
+
+<details>
+<summary>Figures from the two <code>report.json</code> files</summary>
+
+```json
+[
+  {
+    "backend": "metal", "device_name": "Apple M4 Max", "model": "qwen3-asr-1.7b-q8",
+    "analysed_audio_seconds": 3411.243, "audio_seconds_sent": 3274.952,
+    "chunks_ok": 293, "chunks_failed": 0, "splits_used": 0,
+    "stages_seconds": {"audio_extraction": 1.19, "speech_detection": 8.452, "preparation": 9.719, "inference": 131.191, "export": 0.013},
+    "real_time_factor": 0.0382
+  },
+  {
+    "backend": "cpu", "threads": 8, "model": "qwen3-asr-0.6b-q8",
+    "analysed_audio_seconds": 3411.243, "audio_seconds_sent": 3274.952,
+    "chunks_ok": 293, "chunks_failed": 0, "splits_used": 0,
+    "stages_seconds": {"audio_extraction": 3.117, "speech_detection": 20.778, "preparation": 24.508, "inference": 604.599, "export": 0.09},
+    "real_time_factor": 0.1751
+  }
+]
+```
+
+`real_time_factor` covers the transcription alone. More runs, also on NVIDIA:
+[verification](docs/verification.md) and
+[multiplatform porting](docs/multiplatform-porting.md).
+
+</details>
 
 ## Quick start
 
@@ -107,6 +159,16 @@ For a quick check on a long file, run `.\scripts\transcribe.cmd -MaxDuration 120
 - [License](#license)
 
 ## What's new
+
+**[2026.12.28-feature](docs/releases/2026.12.28-feature.md)** (update recommended for everyone)
+
+- **Desktop packages for Apple Silicon and Windows**: one folder, guided setup, repair and uninstaller.
+- **I'm in a hurry**: one button transcribes everything and opens the results folder.
+- **Ready for AI agents**: a skill for Claude Code, Codex and Google Antigravity, installed by
+  setup or with `sbobinai skills --install`.
+- **Security fixes** for the connection to the local model, media files and downloads.
+- **New license**: PolyForm Noncommercial 1.0.0, from this release. See [License](#license).
+- A light model for computers with less memory, and subtitle density in the review step.
 
 **[2026.12.23-feature](docs/releases/2026.12.23-feature.md)**
 
@@ -176,13 +238,13 @@ tests (no model, no GPU) run on Windows, Linux and macOS with Python 3.11 and 3.
 | First-time install on a new PC, manual or by an AI coding agent | **Untested** | The steps are documented but have not yet been run on a clean machine. Reports welcome. |
 | Windows 10, other NVIDIA GPUs, GPUs with less VRAM | **Untested** | Expected to work (needs about 4 GB of free VRAM and a current driver). |
 | AMD and Intel GPUs (Vulkan) on Windows | **Untested** | The automatic fallback should pick them; never run. |
-| Linux x64 (Vulkan, CPU) | **Untested** | `sbobinai.py` and `setup` support it and the tests run in CI, but no real transcription has been done. There is no pinned Linux CUDA runtime yet: NVIDIA cards use Vulkan. |
+| Linux x64 (Vulkan, CPU) | **CPU tried once** | Install and a 14-second synthetic recording worked in a Debian 12 container (CPU). Vulkan and the desktop app are untested. There is no pinned Linux CUDA runtime yet: NVIDIA cards use Vulkan. |
 | `sbobinai.py` on Windows | **Untested** | Verified on macOS only. On Windows use the [step-by-step installation](#installation-windows--nvidia), which also installs CUDA. |
 | macOS 27 + Apple Silicon (Metal) | **Beta** | One machine (M4 Max, 36 GB). A 2-hour recording: 581/581 chunks, 547 with the same words as the earlier CUDA run, 0.32 % of words different; about 3 min 35 s in total (interrupted once and resumed). A 57-minute meeting took 1 min 45 s. Other Apple chips not tested. See [verification](docs/verification.md#macos-and-metal-2026-12-23). |
 | Intel Mac (CPU only) | **Untested** | `setup` installs the pinned CPU runtime; never run. |
 | Qwen3-ASR bf16 profile | **Untested** in production | Measured once on 10 minutes (same text as Q8_0); not used for full runs. |
-| Desktop GUI and interval selection | **Beta** | Five-step single-file pywebview preview plus an optional review step with live subtitles; start/end handles, automatic background waveform, live map of preparation and chunks, close confirmation, optional 720p MP4 preview and exact result folder. Driven through the real window on one machine: a 17-minute recording (CUDA, NVENC MP4 preview, review playback), a 2 h 10 min recording from a cold model start (533 chunks in under 5 minutes) and a 7-minute interval with the live map; plus a generated-audio GUI check. On macOS the automated real-window check passes with simulated transcription, and one real 57-minute meeting was transcribed. UI currently English; standalone bundles pending. See [desktop guide](docs/desktop.md). |
-| HTTP API, browser UI, portable installer, speaker identification, word-level timestamps, a measured word error rate, a reviewed-and-corrected transcript as a separate derived stage, desktop batch, cancelling a desktop run without closing the window | **Planned** | See the [distribution design](docs/distribution-design.md) and the [installer plan](docs/installer-plan.md). CLI intervals use `--start-seconds` plus `--max-duration`. |
+| Desktop GUI and interval selection | **Beta** | Five-step single-file pywebview preview plus an optional review step with live subtitles; start/end handles, automatic background waveform, live map of preparation and chunks, close confirmation, optional 720p MP4 preview and exact result folder. Driven through the real window on one machine: a 17-minute recording (CUDA, NVENC MP4 preview, review playback), a 2 h 10 min recording from a cold model start (533 chunks in under 5 minutes) and a 7-minute interval with the live map; plus a generated-audio GUI check. On macOS the automated real-window check passes with simulated transcription, and one real 57-minute meeting was transcribed. UI currently English. The desktop packages were installed, used and removed without a window on one Mac and one Windows 11 virtual machine. See [desktop guide](docs/desktop.md). |
+| HTTP API, browser UI, Linux package, speaker identification, word-level timestamps, a measured word error rate, a reviewed-and-corrected transcript as a separate derived stage, desktop batch, cancelling a desktop run without closing the window | **Planned** | Some ideas are in the [roadmap](docs/roadmap.md). CLI intervals use `--start-seconds` plus `--max-duration`. |
 
 If you run SbobinAI on an untested setup, please open an
 [issue](https://github.com/massimilianoC/SbobinAI/issues) with the output of
@@ -227,8 +289,9 @@ The command can be repeated safely; finished steps are skipped. It:
 5. starts the model once and runs `doctor`.
 
 Everything stays inside the project folder and is ignored by Git. Models go to
-`models/`; use `install --store DIR` for another folder and `install --yes` to skip the
-questions. To uninstall, move your results elsewhere and delete the project folder.
+`models/`; the first time it shows the [license](#license) and asks you to accept it.
+Use `install --store DIR` for another folder and `install --yes` to skip the
+questions about downloads. To uninstall, move your results elsewhere and delete the project folder.
 
 Then:
 
@@ -298,17 +361,17 @@ file with its pinned URL, size, SHA-256 and license.
 It guides you through six screens: queue/import, language/context,
 start/end selection with an automatic waveform and retention, recap/live progress,
 results, and an optional review that plays the recording with live subtitles.
-It processes one file at a time and opens the exact result folder.
+It opens the exact result folder. **I'm in a hurry** transcribes the whole queue without
+questions, one recording after the other.
 On macOS run `python3 sbobinai.py desktop` instead.
-The UI is currently in English; standalone bundles are pending. See the [desktop guide](docs/desktop.md).
+The UI is currently in English; the [desktop packages](docs/installer.md) need none of these steps. See the [desktop guide](docs/desktop.md).
 
 In desktop step 3, select the desired transcript/report formats and optional MP3,
 FLAC audio or a 720p MP4 preview of a video (a small preview render, not a
 preservation copy; encoded with NVENC on the GPU when available, otherwise on the CPU). Defaults are all text/reports plus MP3. A recording you
-import through the picker is copied into input and, by default, that copy is deleted
-only after complete success and verified selected outputs; the original you
-picked stays untouched. A file that was already in input defaults to Keep (it is
-archived in processed); deleting it is possible but warned about.
+import through the picker is copied into input; the original you picked stays untouched.
+After success every recording is kept by default (archived in processed). Deleting it is
+an explicit choice and happens only after verified selected outputs.
 Completed cumulative intermediate exports are packaged into `intermediate.zip`.
 The recap collapses on start to make room for stages, progress and the live map;
 closing the window during a run asks for confirmation first.
@@ -518,13 +581,12 @@ Your own data is never tracked: `config.local.toml`, and the `input/`, `process/
 | [Runtime setup](docs/runtime-setup.md) | llama.cpp CUDA runtime, server lifecycle, models |
 | [Backend compatibility](docs/backend-compatibility.md) | Model comparison and decision |
 | [Verification](docs/verification.md) | Dated test and real-run evidence |
-| [Distribution design](docs/distribution-design.md) | Packaging, API, UI and cloud plans |
-| [Installer plan](docs/installer-plan.md) and [roadmap ideas](docs/roadmap.md) | Proposals, not implemented |
+| [Roadmap ideas](docs/roadmap.md) | Proposals, not implemented |
 
 ## Releases and versioning
 
 Releases are named after their date plus one word about them, for example
-`2026.12.23-feature`; `sbobinai --version` prints the date. Each release has a
+`2026.12.28-feature`; `sbobinai --version` prints the date. Each release has a
 short [release note](docs/releases/README.md).
 
 ## Development
@@ -545,18 +607,31 @@ Tests need no network, model weights or private media. See
 
 Copyright (C) 2026 Massimiliano Camillucci.
 
-SbobinAI is free software licensed under the
-[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may use,
-study, modify and share it; if you distribute it, or let others use a modified
-version over a network, you must publish the corresponding source code under
-the same license.
+SbobinAI is **source available**, not open source, under the
+[PolyForm Noncommercial License 1.0.0](LICENSE.md). [LICENSING.md](LICENSING.md) is a
+summary in Italian and English, and the public page is
+<https://camillucci.com/legal/licenza/>; the license text prevails.
 
-**Commercial license:** organisations that want to use or embed it without the
-AGPL obligations can obtain a separate commercial license from the author —
-see [COMMERCIAL-LICENSE.md](docs/legal/COMMERCIAL-LICENSE.md).
+**Any commercial context always requires a commercial license, even if you install and run
+SbobinAI yourself.** What matters is how it is used, not who installs it. This includes
+internal use within a company or professional practice, with nothing being resold.
+
+| Who uses it | Terms |
+| --- | --- |
+| Individuals, for personal use with no commercial purpose | Free |
+| Charities, schools, public research, government institutions and the other organizations listed in the license | Free |
+| Professionals, sole traders and companies of any size, including self-installed use | [Commercial license](docs/legal/COMMERCIAL-LICENSE.md), agreed **before** use at <https://camillucci.com/contatti/> |
+
+Installation, customization, training and support are paid services for everyone, and
+optional. They do not replace the commercial license where one is required. The transcripts,
+subtitles and other files you produce are yours and contain no code of SbobinAI.
+
+**Earlier versions:** every version already published, up to and including
+2026.12.23, stays under the GNU AGPL-3.0-only for whoever has it. This license
+applies from 2026.12.28.
 
 Models and tools downloaded during setup keep their own licenses
 (Qwen3-ASR: Apache-2.0, llama.cpp: MIT, Silero VAD: MIT, FFmpeg: LGPL/GPL); see
-[THIRD_PARTY_NOTICES.md](docs/legal/THIRD_PARTY_NOTICES.md) and the
-[licensing review](docs/licensing-review.md). They are downloaded from their
-original publishers and are not redistributed by this repository.
+[THIRD_PARTY_NOTICES.md](docs/legal/THIRD_PARTY_NOTICES.md). They are downloaded from their
+original publishers and are not redistributed by this repository. The desktop
+packages also contain Python, some libraries and, on macOS, FFmpeg.

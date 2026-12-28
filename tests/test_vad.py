@@ -77,7 +77,7 @@ class MakeDetectorTests(unittest.TestCase):
 class SileroCheckTests(unittest.TestCase):
     def test_missing_model_points_to_install_script(self):
         detector = SileroVadDetector(Path("does-not-exist.onnx"))
-        with self.assertRaisesRegex(TranscriptionError, "install-silero-vad.ps1"):
+        with self.assertRaisesRegex(TranscriptionError, "sbobinai setup"):
             detector.check()
 
     def test_missing_runtime_points_to_extra(self):

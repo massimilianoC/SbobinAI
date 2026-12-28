@@ -27,7 +27,7 @@ def main() -> int:
         config = replace(config, max_duration=request["overrides"]["max_duration"])
         if "prompt" in request["overrides"]:
             config = replace(config, prompt=request["overrides"]["prompt"])
-        source = Path(request["source"])
+        sources = [Path(source) for source in request["sources"]]
         with ProcessLock(config.process_dir / ".audio-transcript.lock"):
             emit(
                 {
@@ -48,7 +48,7 @@ def main() -> int:
                     config,
                     command="desktop",
                     ui_mode="jsonl",
-                    queue_size=1,
+                    queue_size=len(sources),
                     runtime=runtime,
                     monitor_factory=cli._monitor_factory(config),
                 ) as session:
@@ -57,7 +57,7 @@ def main() -> int:
                         session.bus.emit(
                             "warning", {"message": "GPU backend fallback: " + runtime["backend"]}
                         )
-                    results = pipeline.run([source])
+                    results = pipeline.run(sources)
                     code = exit_status_of(results)
                     session.finish(code, results)
                 cli._emit_result("desktop", code, config, results)

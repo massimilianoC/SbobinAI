@@ -38,7 +38,7 @@ class LlamaCppBackendTests(unittest.TestCase):
 
     def test_check_health_and_loaded_model(self):
         with patch(
-            "audio_transcript.adapters.llamacpp.urllib.request.urlopen",
+            "audio_transcript.adapters.llamacpp.open_local",
             side_effect=self._health_and_models(),
         ) as urlopen:
             self.backend.check()
@@ -54,7 +54,7 @@ class LlamaCppBackendTests(unittest.TestCase):
             "meta": {"architecture": {"input_modalities": ["text", "image"]}},
         }
         with patch(
-            "audio_transcript.adapters.llamacpp.urllib.request.urlopen",
+            "audio_transcript.adapters.llamacpp.open_local",
             side_effect=self._health_and_models(metadata),
         ):
             with self.assertRaisesRegex(TranscriptionError, "does not advertise audio"):
@@ -62,7 +62,7 @@ class LlamaCppBackendTests(unittest.TestCase):
 
     def test_check_does_not_substitute_a_different_single_model(self):
         with patch(
-            "audio_transcript.adapters.llamacpp.urllib.request.urlopen",
+            "audio_transcript.adapters.llamacpp.open_local",
             side_effect=self._health_and_models({"id": "another-model"}),
         ):
             with self.assertRaisesRegex(TranscriptionError, "not loaded"):
@@ -89,7 +89,7 @@ class LlamaCppBackendTests(unittest.TestCase):
                 )
             ]
             with patch(
-                "audio_transcript.adapters.llamacpp.urllib.request.urlopen",
+                "audio_transcript.adapters.llamacpp.open_local",
                 side_effect=responses,
             ) as urlopen:
                 segments = self.backend.transcribe(chunk, language="Italian")
@@ -160,7 +160,7 @@ class LlamaCppBackendTests(unittest.TestCase):
                 )
             ]
             with patch(
-                "audio_transcript.adapters.llamacpp.urllib.request.urlopen",
+                "audio_transcript.adapters.llamacpp.open_local",
                 side_effect=responses,
             ):
                 with self.assertRaisesRegex(DegenerateOutputError, "may be incomplete"):
@@ -183,7 +183,7 @@ class LlamaCppBackendTests(unittest.TestCase):
             wav = Path(directory) / "speech.wav"
             wav.write_bytes(b"wav")
             with patch(
-                "audio_transcript.adapters.llamacpp.urllib.request.urlopen",
+                "audio_transcript.adapters.llamacpp.open_local",
                 side_effect=self._health_and_models() + [error],
             ):
                 with self.assertRaisesRegex(
@@ -208,7 +208,7 @@ class LlamaCppBackendTests(unittest.TestCase):
                 )
             ]
             with patch(
-                "audio_transcript.adapters.llamacpp.urllib.request.urlopen",
+                "audio_transcript.adapters.llamacpp.open_local",
                 side_effect=responses,
             ):
                 self.assertEqual(
@@ -231,7 +231,7 @@ class LlamaCppBackendTests(unittest.TestCase):
                     )
                 ]
                 with patch(
-                    "audio_transcript.adapters.llamacpp.urllib.request.urlopen",
+                    "audio_transcript.adapters.llamacpp.open_local",
                     side_effect=responses,
                 ):
                     with self.assertRaises(DegenerateOutputError):
@@ -261,7 +261,7 @@ class LlamaCppBackendTests(unittest.TestCase):
                 )
             ]
             with patch(
-                "audio_transcript.adapters.llamacpp.urllib.request.urlopen",
+                "audio_transcript.adapters.llamacpp.open_local",
                 side_effect=responses,
             ) as urlopen:
                 segments = backend.transcribe(AudioChunk(wav, 0, 1, 0), language="Italian")

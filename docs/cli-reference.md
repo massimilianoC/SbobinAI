@@ -51,6 +51,7 @@ Typical workflow:
 | Maintenance | [`migrate-layout`](#migrate-layout) | Move legacy flat job folders into the per-source layout (dry run). |
 | Help and shell | [`help`](#help) | Show the help of a command (same as `<command> --help`). |
 | Help and shell | [`man`](#man) | Print the full manual (text, markdown, json or skill). |
+| Help and shell | [`skills`](#skills) | Let the AI agents on this computer use SbobinAI through a skill. |
 | Help and shell | [`repl`](#repl) | Interactive shell that runs the commands above with a remembered config. |
 
 ## Options per command
@@ -1093,6 +1094,61 @@ Exit status:
 | 2 | Unknown command or format. |
 
 See also: [`help`](#help)
+
+### skills
+
+Let the AI agents on this computer use SbobinAI through a skill.
+
+```text
+sbobinai skills [options]
+```
+
+Without options it lists the agents found and whether the skill is there. --install writes the skill sbobinai, with the full command of this installation, in the personal skill folder of each agent: ~/.claude/skills (Claude Code), ~/.agents/skills (Codex and other agents), ~/.gemini/config/skills (Google Antigravity). A skill with the same name that SbobinAI did not write is kept.
+
+**Output and UI**
+
+| Option | Meaning | Config key |
+| --- | --- | --- |
+| `--json` | Machine-readable output: one JSON object on stdout (run/watch/wizard stream JSON Lines events and end with a {"type": "result"} object). Errors become {"ok": false, "error": {...}} on stdout and nothing human is written to stderr. |  |
+
+**Paths**
+
+| Option | Meaning | Config key |
+| --- | --- | --- |
+| `--config PATH` | Path to a TOML configuration file (for example config.local.toml). Optional: there is no automatic discovery, so without it the built-in defaults apply. Every other option overrides the same-named key of this file. |  |
+
+**Behaviour**
+
+| Option | Meaning | Config key |
+| --- | --- | --- |
+| `--install` | Write or update the skill. |  |
+| `--remove` | Remove the skill written by this installation. |  |
+
+Files:
+
+- <agent folder>/skills/sbobinai/SKILL.md, one for each agent found.
+
+With `--json`: {"ok": bool, "command": "skills", "agents": [{"agent", "path", "state": "missing"|"installed"|"kept"|"failed"|"removed", "detail"?}]}.
+
+Examples:
+
+```text
+# See which agents are here
+sbobinai skills
+
+# Install
+sbobinai skills --install --config config.local.toml
+```
+
+Exit status:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Done, also when no agent was found. |
+| 1 | A skill could not be written. |
+| 2 | --install and --remove together. |
+
+See also: [`man`](#man), [`run`](#run)
 
 ### repl
 

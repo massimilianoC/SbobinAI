@@ -4,8 +4,7 @@ Status: implemented (schema version 1). Section [Web UI and API](#web-ui-and-api
 is a design note, not implemented.
 
 Every observable step of a run is published as an **event**. The same stream feeds the
-live console, the log files and, later, the web UI of the
-[distribution design](distribution-design.md) (D2 API and D4a UI). Events carry numbers,
+live console, the log files and, later, a web UI. Events carry numbers,
 labels and the existing status lines only: never transcript or prompt text, and never
 absolute paths outside the project (artifacts are named `output/<source>/<version>/...`).
 

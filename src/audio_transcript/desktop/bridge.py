@@ -21,9 +21,11 @@ from ..adapters.desktop_media import (
     stop_process_tree,
     waveform,
 )
+from ..adapters.exporters import atomic_text, subtitle_documents
 from ..adapters.ffmpeg import FFmpegProcessor
 from ..application.delivery import ArtifactDelivery
 from ..application.pipeline import MEDIA_SUFFIXES, TranscriptionPipeline
+from ..application.subtitles import DENSITIES, split_cues
 from ..application.wizard import MAX_CONTEXT_CHARS, validate_language
 from ..config import (
     AFTER_SUCCESS_CHOICES,
@@ -31,6 +33,9 @@ from ..config import (
     load_config,
     parse_output_formats,
 )
+from ..domain.models import Segment
+from . import acceptance
+from .about import AboutBridge
 from .playback import PlaybackServer
 from .results import inspect_files, queued_file_outcome
 
@@ -40,6 +45,13 @@ MAX_ACTIVITY_POINTS = 2_000
 TEXT_REFRESH_SECONDS = 2.0
 TEXT_PREVIEW_CHARS = 220
 CHUNK_MARKS = {"ok": "o", "no_speech": "s", "failed": "f"}
+
+
+def worker_python() -> str:
+    """The console Python for the worker: pythonw.exe has no usable standard streams."""
+    current = Path(sys.executable)
+    console = current.with_name("python.exe")
+    return str(console if current.name.lower() == "pythonw.exe" and console.is_file() else current)
 
 
 def _number(value) -> float | None:
@@ -102,7 +114,7 @@ def selection_options(payload: dict, duration: float, response_mode: str) -> dic
     }
 
 
-class DesktopBridge:
+class DesktopBridge(AboutBridge):
     def __init__(self, config_path: Path):
         self._config_path = config_path.resolve()
         self._config = load_config(self._config_path)
@@ -140,6 +152,17 @@ class DesktopBridge:
         self._close_confirmed = False
         self._live = _empty_live()
         self._texts: tuple[float, list] = (0.0, [])
+
+    def license_state(self) -> dict:
+        return acceptance.view(not acceptance.accepted(self._config_path.parent))
+
+    def accept_license(self, sha256: str) -> dict:
+        acceptance.check_shown(sha256)
+        acceptance.record(self._config_path.parent)
+        return {"accepted": True}
+
+    def decline_license(self) -> dict:
+        return self.force_close()
 
     def queue(self) -> dict:
         files = TranscriptionPipeline(
@@ -184,9 +207,9 @@ class DesktopBridge:
                 "duration": info.duration,
                 "sample_rate": info.sample_rate,
                 "channels": info.channels,
-                # Only a copy made in this session is preselected for deletion; a file
-                # that was already in input may be the user's only copy.
-                "default_after_success": "delete-all" if path in self._imported else "keep-all",
+                # Deleting is always an explicit choice, also for a copy made by this app.
+                "default_after_success": "keep-all",
+                "imported": path in self._imported,
                 "has_video": info.has_video,
                 "mp4_encoder": not info.has_video or self._video_encoder_problem() is None,
             }
@@ -198,23 +221,35 @@ class DesktopBridge:
             import webview
 
             files = self._window.create_file_dialog(
-                webview.FileDialog.OPEN, allow_multiple=False, file_types=("Media files (*.*)",)
+                webview.FileDialog.OPEN, allow_multiple=True, file_types=("Media files (*.*)",)
             )
             if not files:
                 return {"cancelled": True}
-            source = Path(files[0])
-            if source.suffix.lower() not in MEDIA_SUFFIXES:
-                raise ValueError("Choose a supported audio or video file")
-            self._processor.probe(source)
-            before = source.stat()
-            imported = import_media(source, self._config.input_dir).resolve()
-            if imported != source.resolve():  # a file picked from inside the queue is no copy
-                self._imported[imported] = (source.resolve(), before.st_size, before.st_mtime_ns)
+            imported, problems = None, []
+            for name in files:
+                try:
+                    imported = self._import(Path(name))
+                except Exception as exc:
+                    if len(files) == 1:
+                        raise
+                    problems.append(f"{Path(name).name}: {exc}")
             result = self.queue()
-            result["imported_id"] = next(
-                key for key, path in self._files.items() if path == imported
-            )
+            result["problems"] = problems
+            if imported is not None and len(files) == 1:
+                result["imported_id"] = next(
+                    key for key, path in self._files.items() if path == imported
+                )
             return result
+
+    def _import(self, source: Path) -> Path:
+        if source.suffix.lower() not in MEDIA_SUFFIXES:
+            raise ValueError("Choose a supported audio or video file")
+        self._processor.probe(source)
+        before = source.stat()
+        imported = import_media(source, self._config.input_dir).resolve()
+        if imported != source.resolve():  # a file picked from inside the queue is no copy
+            self._imported[imported] = (source.resolve(), before.st_size, before.st_mtime_ns)
+        return imported
 
     def preview(self) -> dict:
         """Decode a waveform outside the operation lock; select, start and close cancel it."""
@@ -318,6 +353,8 @@ class DesktopBridge:
         with self._operation:
             if self._running:
                 raise RuntimeError("A transcription is already running")
+            if not acceptance.accepted(self._config_path.parent):
+                raise acceptance.LicenseNotAccepted
             source = self._checked_source()
             options = selection_options(
                 payload, self._selected["duration"], self._config.response_mode
@@ -325,34 +362,62 @@ class DesktopBridge:
             if self._recap != (options, self._identity(source)):
                 raise ValueError("Review these settings before starting")
             self._check_mp4(options)
-            # FFmpeg or the media server must not hold the source while the worker archives it.
-            self._stop_waveform()
-            self.playback_stop()
-            overrides = {
-                **options,
-                "ui": "jsonl",
-                **{
-                    key: str(getattr(self._config, key))
-                    for key in ("input_dir", "process_dir", "output_dir", "processed_dir")
+            return self._launch([source], options)
+
+    def quick_start(self) -> dict:
+        """Transcribe every queued recording, whole, with the configured defaults; keep them all."""
+        with self._operation:
+            if self._running:
+                raise RuntimeError("A transcription is already running")
+            if not acceptance.accepted(self._config_path.parent):
+                raise acceptance.LicenseNotAccepted
+            sources = [path for path in self._files.values() if path.is_file()]
+            if not sources:
+                raise ValueError("Import a recording first")
+            options = selection_options(
+                {
+                    "language": self._config.language or "auto",
+                    "context": self._config.prompt or "",
+                    "start": 0,
+                    "end": 1,  # with a length of 1: the whole recording, whatever its length
                 },
-            }
-            request = {
-                "config": str(self._config_path),
-                "source": str(source),
-                "overrides": overrides,
-            }
-            with self._state_lock:
-                self._running = True
-                self._messages.clear()
-                self._result_folder = None
-                self._review_job = None
-                self._result_job = None
-                self._state = {"running": True, "phase": "starting", "progress": {}, "result": None}
-                self._live = _empty_live()
-                self._texts = (0.0, [])
-            self._worker = threading.Thread(target=self._work, args=(request,), daemon=False)
-            self._worker.start()
-            return {"started": True}
+                1.0,
+                self._config.response_mode,
+            )
+            if len(sources) > 1:
+                self._selected = None
+            return {**self._launch(sources, options), "files": [path.name for path in sources]}
+
+    def _launch(self, sources: list[Path], options: dict) -> dict:
+        """Start the worker; the caller holds the operation lock and has validated the request."""
+        # FFmpeg or the media server must not hold the source while the worker archives it.
+        self._stop_waveform()
+        self.playback_stop()
+        overrides = {
+            **options,
+            "ui": "jsonl",
+            **{
+                key: str(getattr(self._config, key))
+                for key in ("input_dir", "process_dir", "output_dir", "processed_dir")
+            },
+        }
+        request = {
+            "config": str(self._config_path),
+            "sources": [str(source) for source in sources],
+            "overrides": overrides,
+        }
+        with self._state_lock:
+            self._running = True
+            self._messages.clear()
+            self._result_folder = None
+            self._review_job = None
+            self._result_job = None
+            self._state = {"running": True, "phase": "starting", "progress": {}, "result": None}
+            self._live = _empty_live()
+            self._texts = (0.0, [])
+        self._worker = threading.Thread(target=self._work, args=(request,), daemon=False)
+        self._worker.start()
+        return {"started": True}
 
     def _work(self, request: dict) -> None:
         process = None
@@ -361,7 +426,7 @@ class DesktopBridge:
             logs.mkdir(parents=True, exist_ok=True)
             with (logs / "worker-stderr.log").open("w", encoding="utf-8") as errors:
                 process = subprocess.Popen(
-                    [sys.executable, "-u", "-m", "audio_transcript.desktop.worker"],
+                    [worker_python(), "-u", "-m", "audio_transcript.desktop.worker"],
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=errors,
@@ -438,6 +503,20 @@ class DesktopBridge:
                             self._result_job = ("/".join(parts), job.get("status"))
                             done = job.get("status") in {"completed", "skipped"}
                             self._review_job = "/".join(parts) if event.get("ok") and done else None
+                if isinstance(jobs, list) and len(jobs) > 1:  # one folder holds all the results
+                    self._review_job = self._result_job = None
+                    if self._result_folder is not None:
+                        self._result_folder = self._config.output_dir
+            elif kind == "job.started":
+                self._state["job"] = {
+                    key: data.get(key) for key in ("source", "index", "total") if key in data
+                }
+                if data.get("index") not in {None, 1}:  # nothing of the previous recording stays
+                    self._live = {**_empty_live(), "rev": self._live["rev"] + 1}
+                    self._texts = (0.0, [])
+                    self._state["progress"] = {}
+                    for key in ("stage_progress", "reused", "prepared"):
+                        self._state.pop(key, None)
             elif kind == "progress":
                 self._state["progress"] = data
             elif kind == "run.started":
@@ -582,6 +661,15 @@ class DesktopBridge:
             )
         return details
 
+    def open_recordings(self) -> dict:
+        """The folder with recordings and transcripts; from a source checkout, only input."""
+        folder = self._config.input_dir
+        if folder.parent.name == "data" and folder.parent == self._config.output_dir.parent:
+            folder = folder.parent
+        folder.mkdir(parents=True, exist_ok=True)
+        open_folder(folder)
+        return {"opened": True}
+
     def open_result(self) -> dict:
         with self._state_lock:
             folder = self._result_folder
@@ -625,8 +713,44 @@ class DesktopBridge:
             worker.join(timeout=30)
         window = self._window
         if window is not None:
-            threading.Thread(target=window.destroy, daemon=True).start()
+            # A moment later: a page destroyed before it receives this answer leaves a
+            # thread of pywebview waiting, and the process would never end.
+            closing = threading.Timer(0.2, window.destroy)
+            closing.daemon = True
+            closing.start()
         return {"closing": True}
+
+    @staticmethod
+    def _transcript(delivery) -> tuple[dict, list[Segment]]:
+        data = json.loads(delivery.existing("transcript.json").read_text(encoding="utf-8"))
+        return data, [
+            Segment(float(cue["start"]), float(cue["end"]), cue["text"], cue.get("speaker"))
+            for cue in data.get("segments", [])
+            if isinstance(cue, dict) and isinstance(cue.get("text"), str)
+        ]
+
+    @staticmethod
+    def _cues(segments) -> list[dict]:
+        return [{"start": cue.start, "end": cue.end, "text": cue.text} for cue in segments]
+
+    def save_subtitles(self, name: str) -> dict:
+        """Write SRT and VTT with shorter cues beside the originals, which never change."""
+        with self._state_lock:
+            job_id = None if self._running else self._review_job
+            folder = self._result_folder
+        if job_id is None or folder is None:
+            raise ValueError("No finished result is available")
+        if name not in DENSITIES:
+            raise ValueError("Unknown subtitle density")
+        _, segments = self._transcript(ArtifactDelivery(self._config, job_id))
+        srt, vtt = subtitle_documents(
+            split_cues(segments, name),
+            f"SbobinAI {name} subtitles. Times inside an audio chunk are estimated.",
+        )
+        files = {f"transcript.{name}.srt": srt, f"transcript.{name}.vtt": vtt}
+        for filename, content in files.items():
+            atomic_text(folder / filename, content)
+        return {"files": list(files)}
 
     def playback(self) -> dict:
         """Cues from the canonical transcript plus the verified media candidates (GUI-09)."""
@@ -635,15 +759,11 @@ class DesktopBridge:
         if job_id is None or self._selected is None:
             raise ValueError("No finished result is available to review")
         delivery = ArtifactDelivery(self._config, job_id)
-        data = json.loads(delivery.existing("transcript.json").read_text(encoding="utf-8"))
+        data, segments = self._transcript(delivery)
         meta = data.get("audio_metadata") or {}
         start = meta.get("selection_start_seconds", 0)
         start = float(start) if isinstance(start, (int, float)) and start >= 0 else 0.0
-        cues = [
-            {"start": float(cue["start"]), "end": float(cue["end"]), "text": str(cue["text"])}
-            for cue in data.get("segments", [])
-            if isinstance(cue, dict) and isinstance(cue.get("text"), str)
-        ]
+        cues = self._cues(segments)
         length = float(meta.get("duration_seconds") or (cues[-1]["end"] if cues else 0))
         selected = self._selected
         # A full-length selection plays the whole source; a bounded one stops at its end.
@@ -693,6 +813,7 @@ class DesktopBridge:
                 for i, (_, offset, stop, label, _) in enumerate(found)
             ],
             "cues": cues,
+            "densities": {name: self._cues(split_cues(segments, name)) for name in DENSITIES},
             "selection_start": start,
             "selection_duration": length,
         }

@@ -421,7 +421,7 @@ class RuntimeManifestTests(unittest.TestCase):
         variants = {
             r.backend: r
             for r in manifest.resources.values()
-            if r.install and r.platforms == ("windows-x64",)
+            if r.kind == "runtime" and r.install and r.platforms == ("windows-x64",)
         }
         self.assertEqual(set(variants), {"vulkan", "cpu"})
         vulkan, cpu = variants["vulkan"], variants["cpu"]

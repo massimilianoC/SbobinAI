@@ -25,6 +25,8 @@ from audio_transcript.domain.models import (
 from audio_transcript.fsutil import replace_with_retry
 from audio_transcript.languages import language_code
 
+from .loopback import open_local
+
 RESPONSE_MODES = ("json", "plain", "qwen3-asr")
 _PROMPT_ECHO_WORDS = 6
 _AUDIT_LOCK = threading.Lock()  # serialises unique audit file name selection
@@ -32,6 +34,7 @@ _MIN_COMPRESSION_CHARS = 40
 _QWEN3_ASR = re.compile(
     r"\s*language\s+(?P<language>[^<]*?)\s*<asr_text>(?P<text>.*)", re.DOTALL | re.IGNORECASE
 )
+_QWEN3_ASR_LANGUAGE = re.compile(r"\s*language\s+[^<\n]+", re.IGNORECASE)
 _QWEN3_ASR_NONE = re.compile(r"\s*language\s+none\s*(?:<asr_text>\s*)?", re.IGNORECASE)
 # Languages documented for Qwen3-ASR, keyed by ISO 639 code, as named in its
 # ``language <Name><asr_text>`` output protocol.
@@ -356,6 +359,8 @@ class LlamaCppBackend:
             )
         message = choice.get("message")
         content = message.get("content") if isinstance(message, dict) else None
+        if self.response_mode == "qwen3-asr" and isinstance(message, dict):
+            content = _rejoin_qwen3_asr(content, message.get("reasoning_content"))
         if content is None:
             raise DegenerateOutputError(
                 f"llama.cpp returned no content for audio chunk {chunk.index}. "
@@ -508,7 +513,7 @@ class LlamaCppBackend:
 
     def _send_json(self, request: urllib.request.Request, *, purpose: str) -> dict:
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with open_local(request, timeout=self.timeout) as response:
                 body = response.read()
         except urllib.error.HTTPError as exc:
             try:
@@ -690,6 +695,18 @@ def _parse_qwen3_asr(content: object, chunk_index: int) -> tuple[str, str | None
         f"llama.cpp returned content that does not match the Qwen3-ASR format for audio "
         f"chunk {chunk_index}."
     )
+
+
+def _rejoin_qwen3_asr(content: object, reasoning: object) -> object:
+    """Undo the split some chat templates cause (the published 0.6B GGUF is one).
+
+    llama.cpp then reports ``language <Name>`` as reasoning and only the text as content.
+    """
+    if not isinstance(reasoning, str) or not _QWEN3_ASR_LANGUAGE.fullmatch(reasoning):
+        return content
+    if content is not None and not isinstance(content, str):
+        return content
+    return f"{reasoning.strip()}<asr_text>{content or ''}"
 
 
 def _qwen3_asr_prefix(language: str) -> str:

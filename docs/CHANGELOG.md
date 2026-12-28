@@ -6,6 +6,42 @@ All notable changes, newest first, in the
 
 ## [Unreleased]
 
+## [2026.12.28-feature] - 2026-12-28
+
+[Release note](releases/2026.12.28-feature.md)
+
+### Added
+- Desktop packages for Apple Silicon and Windows x64 in one folder, with guided setup, checks, repair and
+  uninstaller. See [the guide](installer.md).
+- Light model: Qwen3-ASR 0.6B Q8.
+- **I'm in a hurry: transcribe everything** in the desktop app: every queued recording in full,
+  with no questions, then the results folder opens. Several files can be imported at once.
+- **AI agents** can use SbobinAI: setup offers a skill for Claude Code, Codex and Antigravity,
+  and `sbobinai skills` lists, installs or removes it. The packages have a `sbobinai` command.
+- The license is shown and accepted before the first use, and again when its text changes.
+- Copyright, project page, license and third-party notices in the desktop app.
+- **Open my recordings folder** in the desktop app.
+- MP4 previews use the system H.264 encoder when FFmpeg has no libx264.
+
+### Changed
+- **License:** from this release SbobinAI is source available under the
+  [PolyForm Noncommercial License 1.0.0](../LICENSE.md): free for personal use, nonprofits,
+  schools and government institutions; commercial use needs a
+  [commercial license](legal/COMMERCIAL-LICENSE.md). Versions up to 2026.12.23 stay under
+  AGPL-3.0-only.
+- The desktop packages include the license texts of the libraries inside Python and WebView2.
+- The desktop app keeps every recording by default, also imported copies.
+- On Windows the package proposes the visible folder `SbobinAI` of the user, not `AppData`.
+
+### Fixed
+- **Privacy:** onnxruntime 1.32 sent usage events to Microsoft during speech detection. They
+  are now switched off before the library loads. Earlier versions are affected when a
+  telemetry-enabled onnxruntime is installed.
+- **Security:** stricter connection to the local model server, stricter opening of media files
+  and a size limit on downloads. Updating is recommended.
+- Closing the desktop app during a run could leave the model server running on macOS.
+- The desktop process could stay open after its window closed.
+
 ## [2026.12.23-feature] - 2026-12-23
 
 [Release note](releases/2026.12.23-feature.md)
@@ -82,7 +118,7 @@ All notable changes, newest first, in the
   `process`, and a verified `intermediate.zip` replaces loose intermediates.
 - `--start-seconds` for transcribing an interval; it has its own job identity.
 - Events `stage.progress` and `job.reused`, and the `gpu_encoder_percent` resource key.
-- [Installer plan](installer-plan.md) (proposal; no installer exists yet).
+- Installer plan (proposal; no installer exists yet).
 - README hero image and gallery with screenshots of the desktop preview from a real run
   (`docs/images/`); transcript text and sensitive picture details are blurred.
 

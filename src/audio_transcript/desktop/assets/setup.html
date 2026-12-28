@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SbobinAI setup</title>
+  <link rel="icon" href="sbobina-icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="setup.css">
+  <script defer src="setup.js"></script>
+  <script defer src="about.js"></script>
+  <script defer src="acceptance.js"></script>
+</head>
+<body>
+<header><div class="brand"><img src="sbobina-icon.svg" alt=""> SbobinAI</div><span class="local" id="mode-label"></span></header>
+<main>
+  <div id="alert" role="alert" hidden></div>
+
+  <section data-page="loading"><p class="intro">Looking at this computer…</p></section>
+
+  <section data-page="welcome" hidden>
+    <div class="hero"><img src="sbobina.svg" alt="Sbobina, a snake made of cassette tape"><div>
+      <h1 id="welcome-title">Hello, I am Sbobina.</h1>
+      <p class="intro">I turn recordings into text. The work happens here, with your own hardware: your recordings are not uploaded.</p>
+      <p class="hint">Setup downloads the speech model once. Everything goes into one folder, and you can remove it whenever you want.</p>
+    </div></div>
+    <div class="result-card"><h3>This computer</h3><dl class="facts" id="facts"></dl></div>
+    <ul class="notes" id="machine-notes"></ul>
+    <div class="actions"><span></span><span class="why" id="why-options" role="status"></span><button class="primary" id="to-options">Continue →</button></div>
+  </section>
+
+  <section data-page="options" hidden>
+    <h1>Choose the model.</h1>
+    <p class="intro" id="advice"></p>
+    <div class="models" role="radiogroup" aria-label="Speech model">
+      <label class="model"><input type="radio" name="model" value="quality"><span><b>Quality</b> <em data-tag="quality" hidden>Recommended</em><small>More accurate. 2.8 GB to download.</small></span></label>
+      <label class="model"><input type="radio" name="model" value="light"><span><b>Light</b> <em data-tag="light" hidden>Recommended</em><small>Faster and smaller, with a few more mistakes. 1 GB to download.</small></span></label>
+    </div>
+    <h2 class="small">Folder</h2>
+    <div class="folder"><code id="folder"></code><button class="quiet" id="choose">Change…</button></div>
+    <p class="why-folder" id="folder-warnings" role="status" hidden></p>
+    <p class="hint">Program, models, recordings and transcripts stay in this folder<span id="private"></span>.<br>Your recordings: <code id="place-recordings"></code><br>Your transcripts: <code id="place-transcripts"></code></p>
+    <label class="check"><input type="checkbox" id="shortcuts" checked> Add a SbobinAI icon to the Desktop</label>
+    <label class="check" id="agents-row" hidden><input type="checkbox" id="agents" checked> <span>Let my AI agents use SbobinAI: <span id="agent-names"></span></span></label>
+    <div class="actions"><button class="quiet" id="to-welcome">← Back</button><button class="primary" id="to-plan">See the download →</button></div>
+  </section>
+
+  <section data-page="plan" hidden>
+    <h1 id="plan-title">What will be downloaded.</h1>
+    <div class="result-card"><table id="plan-table"><thead><tr><th>Part</th><th>Size</th><th>License</th></tr></thead><tbody></tbody></table></div>
+    <p class="hint" id="space"></p>
+    <p class="consent" id="consent-line"></p>
+    <div class="actions after-consent"><button class="quiet" id="to-options-back">← Back</button><span class="why" id="why-install" role="status"></span><button class="primary" id="install" disabled></button></div>
+  </section>
+
+  <section data-page="progress" hidden>
+    <div class="working"><img src="sbobina-coil.svg" alt=""><div><h1 id="progress-title">Installing…</h1><p class="intro" id="progress-note" aria-live="polite"></p></div></div>
+    <progress id="total" max="1" value="0" aria-label="Total download"></progress>
+    <div class="result-card"><ul class="work" id="work"></ul></div>
+    <div class="actions"><button class="quiet" id="cancel">Stop</button><button class="primary" id="retry" hidden>Try again</button></div>
+  </section>
+
+  <section data-page="done" hidden>
+    <div class="hero"><img src="sbobina.svg" alt=""><div>
+      <h1>SbobinAI is installed.</h1>
+      <p class="intro" id="next-step"></p>
+      <p class="hint">Program: <code id="done-folder"></code><br>Your recordings and transcripts: <code id="done-data"></code> <button class="link" id="done-files">Open this folder</button></p>
+      <p class="hint">Every check passed. Test transcription made on this computer:</p>
+      <blockquote id="sample"></blockquote>
+      <p class="hint" id="speed"></p>
+    </div></div>
+    <ul class="notes" id="done-notes"></ul>
+    <div class="actions"><button class="quiet" id="done-close">Close</button><span class="hint" id="opening" role="status"></span><button class="primary" id="open">Open SbobinAI</button></div>
+  </section>
+
+  <section data-page="remove" hidden>
+    <h1>Remove SbobinAI?</h1>
+    <p class="intro">From <code id="remove-folder"></code></p>
+    <div class="result-card"><h3>Will be removed</h3><table id="remove-table"><tbody></tbody></table></div>
+    <div class="result-card keep" id="data-card"><h3 id="data-title">Will be kept</h3><p><b id="data-label"></b> · <span id="data-size"></span></p>
+      <label class="check"><input type="checkbox" id="delete-data"> Delete my recordings and transcripts too</label>
+      <div id="confirm-box" hidden><p class="danger">This cannot be undone. There is no copy in the Trash.</p><label for="confirm-word">Type DELETE to confirm</label><input type="text" id="confirm-word" autocomplete="off" spellcheck="false"></div>
+    </div>
+    <ul class="notes" id="remove-notes"></ul>
+    <div class="actions"><button class="quiet" id="keep-all">Cancel</button><span class="why" id="why-remove" role="status"></span><button class="primary" id="remove">Remove SbobinAI</button></div>
+  </section>
+
+  <section data-page="removed" hidden>
+    <h1 id="removed-title">SbobinAI was removed.</h1>
+    <p class="intro" id="removed-text"></p>
+    <ul class="notes" id="removed-notes"></ul>
+    <div class="actions"><span></span><button class="primary" id="close">Close</button></div>
+  </section>
+</main>
+<div class="about" id="about" hidden><span id="about-copyright"></span><button class="link" id="about-project">Project on GitHub</button><button class="link" id="about-license"></button><button class="link" id="about-notices">Third-party notices</button></div>
+<dialog id="license-gate" aria-labelledby="gate-title"><h2 id="gate-title">Accept the license to use SbobinAI</h2><div class="gate-columns"><pre id="gate-text" tabindex="0" lang="en"></pre><section id="gate-summary" lang="it" tabindex="0" aria-label="Riassunto in italiano"><h3>In breve, in italiano</h3><p>Questo è un riassunto. Vale il testo inglese qui accanto.</p></section></div><p id="gate-problem" role="alert"></p><div class="dialog-actions"><button class="quiet" id="gate-decline">Close SbobinAI</button><button class="primary" id="gate-accept">I accept the license</button></div></dialog>
+<dialog id="legal" aria-labelledby="legal-title"><h2 id="legal-title"></h2><p class="hint" id="legal-note"></p><pre id="legal-text" tabindex="0"></pre><button class="quiet" id="legal-close">Close</button></dialog>
+</body>
+</html>

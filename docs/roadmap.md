@@ -2,7 +2,7 @@
 
 **Status:** proposals only. Nothing here is implemented or promised, and priorities
 may change. Current behavior is described in the [README](../README.md) and the
-[desktop guide](desktop.md); the installer has its own [plan](installer-plan.md).
+[desktop guide](desktop.md).
 
 ## Chunk length and subtitle readability
 
@@ -30,19 +30,10 @@ seconds and need no model.
 
 ### Subtitle density
 
-- Today one cue is one audio chunk (up to 15 seconds), too long to read comfortably at
-  1.5x or 2x.
-- Offer presets with a live preview over the player: **Relaxed** (today's cues),
-  **Standard** (about 2 lines of 42 characters, at most 7 seconds) and **Dense** (one
-  short line, about 2-4 seconds). Advanced fields: characters per line, lines, minimum
-  and maximum duration, reading speed in characters per second.
-- Split at sentence ends, then commas, then words. Place the new times on pauses found
-  by the speech detector when possible, otherwise in proportion to the text length.
-- These times are **estimates** and must be labeled as such. A forced aligner is a
-  possible later option for word times; it needs its own model and measurements.
-- Regenerate SRT and VTT as separate files (for example `transcript.dense.srt`) that
-  record their settings. The original files and the job identity never change.
-- Expose the same operation on the command line, for one version or many.
+The review step offers Relaxed, Standard and Dense cues (see the
+[desktop guide](desktop.md#review-with-subtitles-optional-step-6)). Still open: custom
+values (characters, lines, duration, reading speed), cuts placed on the pauses found by
+the speech detector, and the same operation on the command line.
 
 ### Other actions that reuse the finished work
 
@@ -54,12 +45,6 @@ seconds and need no model.
 | Transcribe only selected passages again, with more context | ASR model, those chunks only | Show both texts and let the user choose |
 | Chapters with times | Text model | Also usable as video chapters |
 | Summary, brief and RAG document | Text model | See [below](#summary-and-information-extraction) |
-
-## Review playback speed
-
-**Idea:** 1x, 1.25x, 1.5x and 2x buttons in the review step, keeping the voice pitch and
-remembering the choice, plus keyboard shortcuts for speed, pause and 5-second jumps.
-Subtitles follow the media position, so they stay in sync at any speed.
 
 ## Recordings split into parts
 

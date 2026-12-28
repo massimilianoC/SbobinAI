@@ -1,30 +1,38 @@
 # Commercial licensing
 
-SbobinAI is dual-licensed:
+SbobinAI is source available under one public license, the
+[PolyForm Noncommercial License 1.0.0](../../LICENSE.md). It is free for:
 
-1. **GNU AGPL-3.0-only** ([LICENSE](../../LICENSE)) — free for everyone, including
-   companies, as long as the AGPL obligations are met: if you distribute the
-   software or let users interact with a modified version over a network, you
-   must make the complete corresponding source code available under the AGPL.
-2. **Commercial license** — for organisations that want to use, modify, embed or
-   offer SbobinAI (for example inside a proprietary product or a hosted
-   service) **without** the AGPL source-publication obligations, or that need
-   warranty, support or other terms.
+- individuals, for personal use without any anticipated commercial application;
+- charitable organizations, educational institutions, public research, public safety or
+  health organizations, environmental protection organizations and government institutions,
+  whatever their size or funding.
+
+Commercial use needs a written agreement **before** the use.
 
 ## When you need a commercial license
 
-- You ship it inside closed-source software or a device.
-- You run a modified version as a service for others and do not want to publish
-  your modifications.
-- Your organisation's policy does not allow AGPL software.
+- You are a freelancer, sole trader, cooperative or company of any size, including self-installed
+  use and use that is only internal.
+- You sell or rent it, or include it in a paid product or service.
 
-Personal use, research, teaching and AGPL-compliant use do not need one.
+The license text prevails over this page.
+
+## Services
+
+Installation, customization, training and support are paid services for everyone, also for
+those who use SbobinAI free of charge. They are optional and do not
+replace the commercial license where one is required.
+
+## Versions already published
+
+Every version published up to and including 2026.12.23 was released under the GNU
+AGPL-3.0-only and stays under it for whoever has it. The PolyForm license applies
+from 2026.12.28.
 
 ## Contact
 
-Open a GitHub issue at <https://github.com/massimilianoC/SbobinAI/issues> titled
-**"Commercial license request"** with your organisation and intended use, without
-confidential details; the maintainer will continue privately from there.
+Write through <https://camillucci.com/contatti/> with your organization and intended use.
 
 Licensor: **Massimiliano Camillucci**.
 

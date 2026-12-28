@@ -1314,6 +1314,44 @@ COMMANDS: tuple[Command, ...] = (
         json_output="Same as --format json.",
     ),
     Command(
+        name="skills",
+        group="Help and shell",
+        summary="Let the AI agents on this computer use SbobinAI through a skill.",
+        description=(
+            "Without options it lists the agents found and whether the skill is there. "
+            "--install writes the skill sbobinai, with the full command of this installation, "
+            "in the personal skill folder of each agent: ~/.claude/skills (Claude Code), "
+            "~/.agents/skills (Codex and other agents), ~/.gemini/config/skills (Google "
+            "Antigravity). A skill with the same name that SbobinAI did not write is kept.",
+        ),
+        options=(
+            CONFIG_OPT,
+            Opt(("--install",), "Behaviour", "Write or update the skill.", kind="flag"),
+            Opt(
+                ("--remove",),
+                "Behaviour",
+                "Remove the skill written by this installation.",
+                kind="flag",
+            ),
+            JSON_OPT,
+        ),
+        examples=(
+            Example("See which agents are here", "sbobinai skills"),
+            Example("Install", "sbobinai skills --install --config config.local.toml"),
+        ),
+        exit_status=(
+            (0, "Done, also when no agent was found."),
+            (1, "A skill could not be written."),
+            (2, "--install and --remove together."),
+        ),
+        files=("<agent folder>/skills/sbobinai/SKILL.md, one for each agent found.",),
+        related=("man", "run"),
+        json_output=(
+            '{"ok": bool, "command": "skills", "agents": [{"agent", "path", "state": '
+            '"missing"|"installed"|"kept"|"failed"|"removed", "detail"?}]}.'
+        ),
+    ),
+    Command(
         name="repl",
         group="Help and shell",
         summary="Interactive shell that runs the commands above with a remembered config.",
@@ -1668,6 +1706,27 @@ GLOBAL_NOTES = (
     "Non-interactive by default: only `wizard` (and `setup` without --yes) ever "
     "prompt. Use --json for machine-readable output.",
     "Running `sbobinai` with no command, or starting with an option, runs `run`.",
+)
+
+AGENT_QUICK_USE = (
+    'Run `sbobinai run --file "<full path of the recording>" --json`. Several recordings: '
+    "repeat `--file`. Defaults are right for most cases: automatic language, whole recording.",
+    "It can take minutes or hours. Run it in the background and wait for its end; do not start "
+    "a second run.",
+    'The last line is `{"type": "result", ...}`. When `ok` is true, `jobs[].transcript` is the '
+    "path of the text; subtitles are in the same folder.",
+    "Give the user that path. The original recording stays where it is.",
+    "**Privacy:** the transcription is local, but a transcript that you read becomes part of "
+    "your conversation and, with a cloud model, leaves the computer. Open it only when the user "
+    "asks for its content (a summary, a search), and say so the first time.",
+)
+
+INSTALLED_COMMANDS = (
+    "If that command is missing, look for the desktop package: `sbobinai` in "
+    "`/Applications/SbobinAI` or `~/Applications/SbobinAI` on macOS, `sbobinai.cmd` in "
+    "`%USERPROFILE%\\SbobinAI` or `%LOCALAPPDATA%\\Programs\\SbobinAI` on Windows. It is "
+    "configured already: leave out `--config`. If nothing is installed, send the user to "
+    "<https://github.com/massimilianoC/SbobinAI/releases>.",
 )
 
 AGENT_PRINCIPLES = (

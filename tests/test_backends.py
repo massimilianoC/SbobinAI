@@ -17,7 +17,7 @@ from audio_transcript.domain.models import (
     TransientBackendError,
 )
 
-URLOPEN = "audio_transcript.adapters.llamacpp.urllib.request.urlopen"
+URLOPEN = "audio_transcript.adapters.llamacpp.open_local"
 
 
 class FakeResponse:
@@ -399,6 +399,32 @@ class Qwen3AsrTests(BackendCase):
             with self.subTest(content=content):
                 with self.assertRaises(DegenerateOutputError):
                     self.run_backend(self.backend(), [completion(content)])
+
+    def split_reply(self, content, reasoning):
+        """The 0.6B chat template makes llama.cpp report the language as reasoning."""
+        reply = completion(content)
+        reply["choices"][0]["message"]["reasoning_content"] = reasoning
+        return reply
+
+    def test_language_reported_as_reasoning_is_accepted(self):
+        reply = self.split_reply("Ciao a tutti", "language Italian")
+        segments = self.run_backend(self.backend(), [reply])
+        self.assertEqual([s.text for s in segments], ["Ciao a tutti"])
+        (audit,) = self.audits()
+        outcome = json.loads(audit.read_text(encoding="utf-8"))["outcome"]
+        self.assertEqual(outcome["detected_language"], "Italian")
+
+    def test_split_reply_without_text_means_no_speech(self):
+        for content, reasoning in (("", "language None"), (None, "language Italian")):
+            with self.subTest(reasoning=reasoning):
+                reply = self.split_reply(content, reasoning)
+                self.assertEqual(self.run_backend(self.backend(), [reply]), [])
+
+    def test_other_reasoning_does_not_excuse_a_bad_reply(self):
+        for reasoning in ("I should transcribe this", "", None, 3):
+            with self.subTest(reasoning=reasoning):
+                with self.assertRaises(DegenerateOutputError):
+                    self.run_backend(self.backend(), [self.split_reply("Ciao", reasoning)])
 
     def test_detected_language_is_recorded_in_the_audit(self):
         self.run_backend(self.backend(), [completion("language Italian<asr_text>Ciao a tutti")])

@@ -108,9 +108,17 @@ def cli(*args) -> int:
     return call([PYTHON, "-m", "audio_transcript", *args])
 
 
-def install(store=None, assume_yes: bool = False) -> None:
+def ensure_license(accept: bool) -> None:
+    """Asked once, and again only when the text of the license changes."""
+    command = [PYTHON, "-m", "audio_transcript.desktop.acceptance", "--folder", ROOT]
+    if call([*command, *(["--accept"] if accept else [])]):
+        raise InstallError("SbobinAI can be used only after accepting its license (LICENSE.md).")
+
+
+def install(store=None, assume_yes: bool = False, accept_license: bool = False) -> None:
     """Idempotent: every step is skipped when already done."""
     ensure_environment()
+    ensure_license(accept_license)
     ensure_ffmpeg(assume_yes)
     for name in FOLDERS:
         (ROOT / name).mkdir(exist_ok=True)
@@ -131,8 +139,11 @@ def install_command(argv) -> int:
     )
     parser.add_argument("--store", help="folder for models and runtimes (default: ./models)")
     parser.add_argument("--yes", action="store_true", help="download without asking")
+    parser.add_argument(
+        "--accept-license", action="store_true", help="the user has read and accepts the license"
+    )
     args = parser.parse_args(argv)
-    install(args.store, args.yes)
+    install(args.store, args.yes, args.accept_license)
     status = cli("doctor", "--config", CONFIG, "--manage-server")
     if status == 0:
         print(f"\nReady. Put recordings in:\n  {ROOT / 'input'}\nthen run: sbobinai.py")

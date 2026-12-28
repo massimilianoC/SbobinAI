@@ -158,10 +158,10 @@ class WizardFlowTests(WizardCase):
     def test_context_from_file(self):
         self.media("a.wav")
         glossary = self.root / "glossary.txt"
-        glossary.write_text("  Camillucci, Qwen3\n", encoding="utf-8")
+        glossary.write_text("  Lighthouse, Qwen3\n", encoding="utf-8")
         console = Console(["it", f"@{glossary}", "", "", "y", ""])
         self.assertEqual(self.wizard(console).run(), 0)
-        self.assertEqual(self.run_configs()[0].prompt, "Camillucci, Qwen3")
+        self.assertEqual(self.run_configs()[0].prompt, "Lighthouse, Qwen3")
 
     def test_unreadable_or_oversized_context_is_asked_again(self):
         self.media("a.wav")

@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-let step = 1, selected = null, queueData = null, peaks = null, busy = false, running = false, timer = null;
+let step = 1, selected = null, queueData = null, peaks = null, busy = false, running = false, timer = null, quick = 0;
 let startTime = 0, endTime = 0;
 let fullRetention = 'keep-all', defaultRetention = 'keep-all', waveToken = 0;
 let pb = null, candidate = -1, cueIndex = -1, mp4Reason = '';
@@ -14,7 +14,7 @@ function error(message) { $('alert').textContent = message; $('alert').hidden = 
 function controls() {
   $('next').disabled = busy || running || (step === 1 && !selected) || (step === 3 && !outputFormats().length);
   $('back').disabled = busy || running;
-  for (const id of ['import','refresh','whole','start']) $(id).disabled = busy || running;
+  for (const id of ['import','refresh','whole','start','quick']) $(id).disabled = busy || running;
   document.querySelectorAll('input[name=file]').forEach(input => input.disabled = busy || running);
   document.querySelectorAll('[data-output]').forEach(input => input.disabled = busy || running);
   $('mp4').disabled = busy || running || !!mp4Reason;
@@ -55,7 +55,7 @@ async function choose(id) {
   selected = null; peaks = null; waveToken++; controls();
   selected = await call('select', id); startTime = 0; endTime = selected.duration;
   defaultRetention = selected.default_after_success; fullRetention = defaultRetention;
-  mp4Reason = !selected.has_video ? 'Audio-only recording: there is no video to render.' : !selected.mp4_encoder ? 'This FFmpeg build cannot render MP4 (libx264 is missing).' : '';
+  mp4Reason = !selected.has_video ? 'Audio-only recording: there is no video to render.' : !selected.mp4_encoder ? 'This FFmpeg build cannot render MP4 (no H.264 encoder).' : '';
   if (mp4Reason) $('mp4').checked = false;
   mp4Note(); controls();
   $('selection-info').textContent = `${selected.name} · ${formatTime(selected.duration)}`;
@@ -101,7 +101,7 @@ function mp4Note() {
   $('mp4-note').textContent = mp4Reason || 'MP4 is rendered after transcription, on the GPU when available, otherwise on the CPU; long videos take a while.';
 }
 function retentionNote() {
-  const imported = defaultRetention === 'delete-all', del = $('retention').value === 'delete-all';
+  const imported = selected.imported, del = $('retention').value === 'delete-all';
   if (imported) return del ? 'The imported copy in input is deleted only after a complete transcription and verified outputs. The original you chose in the picker stays untouched.' : 'The imported copy is archived in processed. The original you chose in the picker stays untouched.';
   return del ? 'Warning: this file was already in input, so the app cannot know whether another copy exists. Deleting it after success may remove the only copy.' : 'This file was already in input. After a complete transcription it is archived in processed, not deleted.';
 }
@@ -127,14 +127,14 @@ function draw() {
     const max=Math.max(...peaks,.01);
     peaks.forEach((value,i) => {
       const x=i/peaks.length*width, h=Math.max(1,value/max*(height-30));
-      ctx.fillStyle=x>=a && x<=b ? '#397859' : '#b9c1b8';
+      ctx.fillStyle=x>=a && x<=b ? '#246c55' : '#c9ab88';
       ctx.fillRect(x,(height-20-h)/2,Math.max(.7,width/peaks.length*.75),h);
     });
   } else {
     ctx.strokeStyle='#c3cec0'; ctx.beginPath(); ctx.moveTo(0,(height-20)/2); ctx.lineTo(width,(height-20)/2); ctx.stroke();
   }
-  ctx.strokeStyle='#397859'; [a,b].forEach(x=> {ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height-20);ctx.stroke();});
-  ctx.font='9px Segoe UI, sans-serif';ctx.fillStyle='#72816f';
+  ctx.strokeStyle='#246c55'; [a,b].forEach(x=> {ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height-20);ctx.stroke();});
+  ctx.font='9px Nunito, sans-serif';ctx.fillStyle='#6b5643';
   for(let i=0;i<=4;i++){ctx.textAlign=i===0?'left':i===4?'right':'center';ctx.fillText(formatTime(selected.duration*i/4),width*i/4,height-3);}
 }
 function payload() { return {language:$('language').value,context:$('context').value,start:startTime,end:endTime,after_success:$('retention').value,output_formats:outputFormats()}; }
@@ -147,7 +147,7 @@ async function review() {
 }
 const phaseLabels={starting:'Starting the model',probe:'Inspecting recording',preparation:'Preparing audio',inference:'Transcribing',export:'Writing transcripts',audio_export:'Preparing selected audio',video_export:'Rendering preview video',archive:'Managing the queued file',packaging:'Packaging intermediate exports',catalog:'Updating catalog',reuse:'Reusing the existing transcription: no model work needed',finished:'Finished'};
 const stageIndexes={starting:0,probe:1,preparation:1,inference:2,export:3,audio_export:3,video_export:3,reuse:3,archive:4,packaging:4,catalog:4,finished:5};
-const encoderLabel=r=>r.encoder==='h264_nvenc'?(r.gpu_decode?'NVENC · GPU':'NVENC'):'CPU';
+const encoderLabel=r=>r.encoder==='h264_nvenc'?(r.gpu_decode?'NVENC · GPU':'NVENC'):r.encoder==='libx264'||!r.encoder?'CPU':'System encoder';
 const afterInference=['export','audio_export','archive','packaging','catalog'];
 const stageLabels=[['probe','Inspect'],['audio_extraction','Audio extraction'],['speech_detection','Speech detection'],['chunk_slicing','Chunking'],['inference','Transcription'],['export','Exports'],['audio_export','Audio'],['video_export','Preview video'],['archive','File management'],['packaging','Packaging'],['catalog','Catalog']];
 const duration=s=>{s=Number(s);return s<10?`${s.toFixed(1)} s`:s<60?`${Math.round(s)} s`:formatTime(s);};
@@ -175,7 +175,7 @@ function bar(percent, detail) {
 let live={rev:null,plan:[],activity:null,threshold:null,states:'',prep:{},phase:'',idle:0,running:false};
 const prepOrder=['audio_extraction','speech_detection','chunk_slicing'];
 const prepLabels={audio_extraction:'Extracting audio',speech_detection:'Detecting speech',chunk_slicing:'Cutting chunks'};
-const chunkColors={o:'#397859',a:'#d39b2a',s:'#c9d6c4',f:'#a23b2a','.':'#dfe5db'};
+const chunkColors={o:'#246c55',a:'#d39b2a',s:'#c9d6c4',f:'#a23b2a','.':'#dfe5db'};
 const chunkWords={o:'transcribed',a:'in progress',s:'no speech',f:'failed','.':'waiting'};
 function currentPrep() { let found=null; for(const key of prepOrder) if(live.prep[key]) found=key; return found; }
 function prepText(key) {
@@ -188,7 +188,7 @@ function updateLive(status) {
   if(view.plan!==undefined) { live.plan=view.plan || []; live.activity=view.activity; live.threshold=view.threshold; live.rev=view.rev; }
   live.states=view.states || ''; live.prep=view.prep || {}; live.phase=status.phase; live.idle=view.idle_s || 0; live.running=!!status.running;
   const preparing=['probe','preparation'].includes(status.phase) && Object.keys(live.prep).length>0;
-  document.querySelector('.live-panel').hidden=!!status.reused;  // a reused job does no model work to show
+  document.querySelector('.live-panel').hidden=!!status.reused || !selected;  // a reused job does no model work to show
   $('prep-steps').hidden=!preparing;
   for(const li of $('prep-steps').children) {
     const key=li.dataset.prep, p=live.prep[key], done=p && (p.percent>=100);
@@ -212,7 +212,7 @@ function drawLive() {
   ctx.fillStyle='#eef0ea'; ctx.fillRect(0,0,width,area);
   if(peaks) {
     const n=peaks.length, d=selected.duration, from=Math.floor(startTime/d*n), to=Math.min(n,Math.max(from+1,Math.ceil(endTime/d*n))), part=peaks.slice(from,to), max=Math.max(...part,.01);
-    part.forEach((value,i)=>{const h=Math.max(1,value/max*(area-6));ctx.fillStyle='#b9c1b8';ctx.fillRect(i/part.length*width,(area-h)/2,Math.max(.7,width/part.length*.75),h);});
+    part.forEach((value,i)=>{const h=Math.max(1,value/max*(area-6));ctx.fillStyle='#c9ab88';ctx.fillRect(i/part.length*width,(area-h)/2,Math.max(.7,width/part.length*.75),h);});
   } else { ctx.strokeStyle='#c3cec0'; ctx.beginPath(); ctx.moveTo(0,area/2); ctx.lineTo(width,area/2); ctx.stroke(); }
   const plan=live.plan, states=live.states;
   // Where the model is working now: the audio of in-flight chunks, highlighted on the waveform.
@@ -244,6 +244,7 @@ async function poll() {
   try {
     const status=await call('status', live.rev), progress=status.progress || {}, step_progress=status.stage_progress, phase=status.phase, reused=!!status.reused;
     updateLive(status);
+    if(quick>1 && status.job) $('run-heading').textContent=`Recording ${status.job.index} of ${status.job.total}: ${status.job.source}`;
     $('phase').textContent=phaseLabels[phase] || phase; $('reuse-note').hidden=!reused;
     const chunkPercent=Math.min(100,Math.max(0,Number(progress.percent || 0)));
     if(phase==='video_export' && step_progress) {
@@ -267,11 +268,29 @@ async function poll() {
     const stageIndex=stageIndexes[phase] ?? 0;
     [...$('stage-rail').children].forEach((el,index)=>{const skipped=reused&&index<3;el.classList.toggle('active',index===stageIndex);el.classList.toggle('done',index<stageIndex&&!skipped);el.classList.toggle('reused',skipped);});
     if(!status.running && status.result) {
-      running=false; clearInterval(timer); timer=null; finish(status); controls();
+      running=false; clearInterval(timer); timer=null; if(quick>1) finishAll(status); else finish(status); controls();
+      if(quick && status.can_open) call('open_result').catch(e=>error(e.message || String(e)));
     }
   } catch(e) { error(`Could not read progress: ${e.message || e}. The worker may still be processing; keep this window open.`); }
 }
+function finishAll(status) {
+  const jobs=status.result.jobs || [], good=jobs.filter(job=>['completed','skipped'].includes(job.status)).length, all=good===quick;
+  document.body.classList.remove('processing');
+  $('result-mark').textContent=all?'✓':'!';
+  $('result-title').textContent=all?'Everything is transcribed.':`${good} of ${quick} recordings are ready.`;
+  $('result-description').textContent=all?'Each recording has its own folder with text and subtitles.':jobs.length?'The others stay in the queue. Try again to continue from where they stopped.':status.result.error?.message || 'The recordings stay in the queue.';
+  document.querySelector('.result-grid').hidden=true; $('review-open').hidden=true; $('open-result').disabled=!status.can_open;
+  const body=$('files-table').tBodies[0]; body.replaceChildren();
+  for(const job of jobs) {
+    const row=body.insertRow(), ok=['completed','skipped'].includes(job.status); row.insertCell().textContent=String(job.source || '').split(/[\\/]/).pop();
+    const mark=document.createElement('span'); mark.className=`mark ${ok?'complete':'problem'}`; mark.textContent=ok?'✓ Ready':'✕ Not finished'; row.insertCell().append(mark);
+    const note=row.insertCell(); note.className='note'; note.textContent=job.error || '';
+  }
+  $('files-summary').textContent=`${good} of ${quick} ready`; $('files-summary').className=all?'':'bad';
+  show(5);
+}
 function finish(status) {
+  document.querySelector('.result-grid').hidden=false;
   const result=status.result, summary=status.summary || {}, ok=result.ok, reused=!!status.reused;
   document.body.classList.remove('processing');
   $('result-mark').textContent=ok?'✓':'!';
@@ -320,7 +339,14 @@ function showFiles(details) {
   if(details.queued) { $('outcome-brief').textContent=`${$('outcome-brief').dataset.status} · ${details.queued.text.replace(/\.$/,'')}`; }
   if(details.queued) { const dd=[...$('result-summary').children].find(r=>r.firstChild.textContent==='Queued file')?.lastChild; if(dd) dd.textContent=details.queued.text; }
 }
-$('import').onclick=()=>task(async()=>{const result=await call('import_file');if(!result.cancelled) await renderQueue(result,result.imported_id);});
+$('import').onclick=()=>task(async()=>{const result=await call('import_file');if(!result.cancelled) {await renderQueue(result,result.imported_id);if(result.problems.length) error(result.problems.join(' · '));}});
+$('quick').onclick=()=>task(async()=>{
+  await renderQueue(await call('queue'));
+  if(!queueData.files.length) {const result=await call('import_file');if(result.cancelled) return;await renderQueue(result);if(result.problems.length) error(result.problems.join(' · '));}
+  if(queueData.files.length===1 && !selected) await choose(queueData.files[0].id);
+  if(queueData.files.length>1) {selected=null;peaks=null;waveToken++;$('selection-info').textContent=`${queueData.files.length} recordings`;}
+  const started=await call('quick_start');quick=started.files.length;show(4);$('recap-panel').hidden=true;await begin();
+});
 $('refresh').onclick=()=>task(async()=>renderQueue(await call('queue')));
 $('wave-retry').onclick=loadWaveform;
 $('whole').onclick=()=>{startTime=0;endTime=selected.duration;updateInterval();};
@@ -328,23 +354,31 @@ for(const id of ['start-range','start-time']) $(id).addEventListener(id.endsWith
 for(const id of ['end-range','end-time']) $(id).addEventListener(id.endsWith('time')?'change':'input',()=>{const v=Number($(id).value);if(Number.isFinite(v)){endTime=Math.min(selected.duration,Math.max(v,startTime+.05));updateInterval();}});
 $('back').onclick=()=>{error('');show(step-1);};
 $('next').onclick=()=>task(async()=>{if(step===3)await review();show(step+1);});
-$('start').onclick=()=>task(async()=>{await call('start',payload());live={rev:null,plan:[],activity:null,threshold:null,states:'',prep:{},phase:'',idle:0,running:true};running=true;$('resource-cards').hidden=false;$('res-note').hidden=false;document.body.classList.add('processing');$('recap-panel').open=false;$('start').hidden=true;$('run-progress').hidden=false;$('run-heading').textContent='Making words from sound.';$('run-intro').textContent='Processing locally. Your configuration stays available above.';timer=setInterval(poll,800);await poll();});
+async function begin() {live={rev:null,plan:[],activity:null,threshold:null,states:'',prep:{},phase:'',idle:0,running:true};running=true;$('resource-cards').hidden=false;$('res-note').hidden=false;document.body.classList.add('processing');$('recap-panel').open=false;$('start').hidden=true;$('run-progress').hidden=false;$('run-heading').textContent='Making words from sound.';$('run-intro').textContent='Processing locally. Your configuration stays available above.';timer=setInterval(poll,800);await poll();}
+$('start').onclick=()=>task(async()=>{await call('start',payload());quick=0;$('recap-panel').hidden=false;await begin();});
 $('open-result').onclick=()=>task(async()=>call('open_result'));
-$('again').onclick=()=>task(async()=>{error('');await releasePlayback();$('resource-cards').hidden=true;$('res-note').hidden=true;$('start').hidden=false;$('recap-panel').open=true;$('run-progress').hidden=true;$('run-heading').textContent='Everything ready?';$('run-intro').textContent='Review your choices, then start the local transcription.';await renderQueue(await call('queue'));show(1);});
+$('again').onclick=()=>task(async()=>{error('');await releasePlayback();$('resource-cards').hidden=true;$('res-note').hidden=true;$('start').hidden=false;$('recap-panel').hidden=false;$('recap-panel').open=true;$('run-progress').hidden=true;$('run-heading').textContent='Everything ready?';$('run-intro').textContent='Review your choices, then start the local transcription.';show(1);await renderQueue(await call('queue'));});  // step 1 first: a damaged file must not block the way back
+$('open-recordings').onclick=()=>task(()=>call('open_recordings'));
 $('retention').onchange=()=>{fullRetention=$('retention').value;updateInterval();};
 document.querySelectorAll('[data-output]').forEach(input=>input.addEventListener('change',()=>{mp4Note();controls();}));
 new ResizeObserver(draw).observe($('waveform'));
 // Optional step 6: review playback with live subtitles (GUI-09).
 const player=$('player'), currentCandidate=()=>pb?.candidates[candidate];
 async function openReview() {
-  pb=await call('playback'); cueIndex=-1; $('subtitle').textContent='';
+  pb=await call('playback'); pb.densities.relaxed=pb.cues; showCues('relaxed');
+  show(6); await playFrom(0);
+}
+function showCues(density) {
+  pb.cues=pb.densities[density]; pb.density=density; cueIndex=-1; $('subtitle').textContent=''; $('density-note').textContent='';
+  document.querySelectorAll('[data-density]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.density===density)));
+  $('save-subtitles').hidden=density==='relaxed';
   $('cues').replaceChildren(...pb.cues.map(q=>{
     const li=document.createElement('li'), time=document.createElement('time'), text=document.createElement('span');
     time.textContent=formatTime(q.start); text.textContent=q.text; li.tabIndex=0; li.append(time,text);
     const seek=()=>{const c=currentCandidate(); if(c) player.currentTime=c.offset+q.start;};
     li.onclick=seek; li.onkeydown=e=>{if(e.key==='Enter')seek();}; return li;
   }));
-  show(6); await playFrom(0);
+  updateCue();
 }
 async function playFrom(index) {
   candidate=index; const c=currentCandidate();
@@ -363,25 +397,51 @@ function drawReview() {
   canvas.width=width*scale; canvas.height=height*scale; const ctx=canvas.getContext('2d'); ctx.scale(scale,scale);
   const n=peaks.length, d=selected.duration, from=Math.floor(pb.selection_start/d*n), to=Math.min(n,Math.max(from+1,Math.ceil((pb.selection_start+pb.selection_duration)/d*n)));
   const part=peaks.slice(from,to), max=Math.max(...part,.01), head=c?(player.currentTime-c.offset)/pb.selection_duration*width:-1;
-  part.forEach((value,i)=>{const x=i/part.length*width,h=Math.max(1,value/max*(area-8));ctx.fillStyle=x<=head?'#397859':'#b9c1b8';ctx.fillRect(x,(area-h)/2,Math.max(.7,width/part.length*.75),h);});
-  ctx.font='9px Segoe UI, sans-serif'; ctx.fillStyle='#72816f';
+  part.forEach((value,i)=>{const x=i/part.length*width,h=Math.max(1,value/max*(area-8));ctx.fillStyle=x<=head?'#246c55':'#c9ab88';ctx.fillRect(x,(area-h)/2,Math.max(.7,width/part.length*.75),h);});
+  ctx.font='9px Nunito, sans-serif'; ctx.fillStyle='#6b5643';
   for(let i=0;i<=4;i++){ctx.textAlign=i===0?'left':i===4?'right':'center';ctx.fillText(formatTime(pb.selection_duration*i/4),width*i/4+(i===0?4:i===4?-4:0),height-4);}
-  if(head>=0) { ctx.fillStyle='#243b36'; ctx.fillRect(Math.max(0,Math.min(width-2,head)),0,2,area); }
+  if(head>=0) { ctx.fillStyle='#24130c'; ctx.fillRect(Math.max(0,Math.min(width-2,head)),0,2,area); }
 }
+// Speed is kept for every recording reviewed in this window; the default rate survives a new source.
+const speeds=[1,1.25,1.5,2];
+function setSpeed(rate) {
+  player.preservesPitch=true; player.defaultPlaybackRate=rate; player.playbackRate=rate;
+  document.querySelectorAll('[data-speed]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.speed)===rate)));
+}
+document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>setSpeed(Number(b.dataset.speed)));
+document.addEventListener('keydown',e=>{
+  const c=currentCandidate();
+  if(step!==6||!c||e.ctrlKey||e.metaKey||e.altKey||$('close-dialog').open) return;
+  const on=e.target, native=on===player||on.closest?.('button,input,select,textarea');
+  if(e.key==='<'||e.key==='>') {
+    const next=speeds.indexOf(player.defaultPlaybackRate)+(e.key==='>'?1:-1);
+    setSpeed(speeds[Math.max(0,Math.min(speeds.length-1,next))]);
+  } else if(e.key===' '&&!native) { if(player.paused) player.play().catch(()=>{}); else player.pause(); }
+  else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&on!==player) {
+    const end=c.end??player.duration, to=player.currentTime+(e.key==='ArrowRight'?5:-5);
+    player.currentTime=Math.max(c.offset,Number.isFinite(end)?Math.min(end,to):to);
+  } else return;
+  e.preventDefault();
+});
 player.addEventListener('loadedmetadata',()=>{player.classList.toggle('audio-only',!player.videoWidth); const c=currentCandidate(); if(c?.offset) player.currentTime=c.offset;});
 player.addEventListener('error',()=>{if(pb&&player.getAttribute('src')) playFrom(candidate+1);});
 player.addEventListener('seeked',()=>{const c=currentCandidate(); if(c&&player.currentTime<c.offset-.05) player.currentTime=c.offset;});
 player.addEventListener('timeupdate',()=>{
   const c=currentCandidate(); if(!c) return;
   if(c.end!=null&&player.currentTime>=c.end&&!player.paused) player.pause();
+  updateCue(); drawReview();
+});
+function updateCue() {
+  const c=currentCandidate(); if(!c) return;
   const t=player.currentTime-c.offset, index=pb.cues.findIndex(q=>t>=q.start&&t<q.end);
   if(index!==cueIndex) {
     const items=$('cues').children; items[cueIndex]?.classList.remove('active'); cueIndex=index;
     $('subtitle').textContent=index<0?'':pb.cues[index].text;  // untrusted text: textContent only
     if(index>=0) { items[index].classList.add('active'); $('cues').scrollTop=items[index].offsetTop-$('cues').clientHeight/2; }
   }
-  drawReview();
-});
+}
+document.querySelectorAll('[data-density]').forEach(b=>b.onclick=()=>showCues(b.dataset.density));
+$('save-subtitles').onclick=()=>task(async()=>{const saved=await call('save_subtitles',pb.density);$('density-note').textContent=`Saved ${saved.files.join(' and ')}`;});
 $('review-wave').onclick=e=>{const c=currentCandidate(); if(c) player.currentTime=c.offset+e.offsetX/e.currentTarget.clientWidth*pb.selection_duration;};
 new ResizeObserver(drawReview).observe($('review-wave'));
 $('review-open').onclick=()=>task(openReview);

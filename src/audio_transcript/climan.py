@@ -12,6 +12,7 @@ from pathlib import Path
 from . import clidoc
 from .clidoc import (
     AGENT_PRINCIPLES,
+    AGENT_QUICK_USE,
     ALIASES,
     COMMAND_BY_NAME,
     COMMAND_GROUPS,
@@ -24,6 +25,7 @@ from .clidoc import (
     FILES,
     GLOBAL_NOTES,
     HELP_WIDTH,
+    INSTALLED_COMMANDS,
     PROGRAM,
     RECIPES,
     SCHEMA_VERSION,
@@ -588,16 +590,43 @@ def json_text(command: str | None = None) -> str:
 
 # ---------------------------------------------------------------- SKILL.md
 
-SKILL_DESCRIPTION = (
-    "Transcribe long local audio and video files with the SbobinAI command line "
-    "(sbobinai): run unattended jobs, check readiness, read transcripts and catalogs, "
-    "follow progress events. Use when asked to transcribe a recording, to inspect or "
-    "re-run transcription results, or to set up or diagnose the local transcription runtime."
+SKILL_DESCRIPTION = (  # one YAML line: no colon followed by a space
+    "Transcribe audio and video recordings privately on this computer with SbobinAI, to text and "
+    "subtitles. Use when asked to transcribe a recording, meeting, lecture, interview or voice "
+    "note (trascrivere, sbobinare), to find or re-run earlier transcriptions, or to set up or "
+    "diagnose the local transcription runtime. Always read this file before you answer or act, "
+    "because it holds the exact command of this computer; do not use Whisper or a web service "
+    "instead."
 )
 
 
-def skill_text() -> str:
+def _quoted(path: str | None) -> str:
+    return f'"{path}"' if path and " " in path else str(path)
+
+
+def skill_text(command: str | None = None, config: str | None = None) -> str:
+    """The agent skill. ``command`` is the full command of one installation on this computer."""
     aliases = ", ".join(f"`{a}`" for a in ALIASES)
+    if command is None:
+        invoke = [
+            f"Invoke it as `{PROGRAM}` (aliases: {aliases}), or `python -m audio_transcript` from "
+            "the repository environment. Pass `--config config.local.toml` to every command that "
+            "accepts it.",
+            "",
+            *INSTALLED_COMMANDS,
+        ]
+    else:
+        invoke = [
+            f"On this computer `{PROGRAM}` below always means this command, with the quotes "
+            "(in PowerShell put `& ` before it):",
+            "",
+            *_md_code([command], "text"),
+            f"Pass `--config {_quoted(config)}` to every command that accepts it, and "
+            "`--manage-server` to `run`, `watch` and `doctor` when no model server is running."
+            if config
+            else "It is configured already: leave out `--config` and `--manage-server` in the "
+            "examples below. It is ready to use; do not run `setup` or `init-config`.",
+        ]
     out = [
         "---",
         f"name: {PROGRAM}",
@@ -610,9 +639,11 @@ def skill_text() -> str:
         "",
         *TOP_DESCRIPTION,
         "",
-        f"Invoke it as `sbobinai` (aliases: {aliases}), or `python -m audio_transcript` from "
-        "the repository environment. Pass `--config config.local.toml` to every command that "
-        "accepts it.",
+        *invoke,
+        "",
+        "## Transcribe a recording",
+        "",
+        *[f"{n}. {s}" for n, s in enumerate(AGENT_QUICK_USE, 1)],
         "",
         "## Workflow",
         "",

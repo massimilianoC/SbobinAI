@@ -4,11 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SbobinAI</title>
+  <link rel="icon" href="sbobina-icon.svg">
   <link rel="stylesheet" href="style.css">
   <script defer src="app.js"></script>
+  <script defer src="about.js"></script>
+  <script defer src="acceptance.js"></script>
 </head>
 <body>
-<header><div class="brand"><span class="brand-mark">S</span> SbobinAI <span class="badge">DESKTOP · PREVIEW</span></div><span class="local"><i></i> On your computer</span></header>
+<header><div class="brand"><img src="sbobina-icon.svg" alt=""> SbobinAI <span class="badge">DESKTOP · PREVIEW</span></div><span class="local"><i></i> On your computer</span></header>
 <div class="layout">
   <aside>
     <p class="eyebrow">FROM RECORDING TO TEXT</p>
@@ -21,17 +24,19 @@
       <li><span>5</span><div>Your results<small>Ready in several formats</small></div></li>
       <li><span>6</span><div>Review with subtitles<small>Optional playback check</small></div></li>
     </ol></nav>
-    <div class="privacy">Local processing.<br>Your recording stays on this computer.</div>
+    <div class="privacy"><img src="sbobina-coil.svg" alt="Sbobina, the cassette-tape snake"><span>Your recording stays on this computer.</span></div>
+    <div class="about" id="about" hidden><span id="about-copyright"></span><button class="link" id="about-project">Project on GitHub</button><button class="link" id="about-license"></button><button class="link" id="about-notices">Third-party notices</button></div>
   </aside>
   <main>
     <div id="alert" role="alert" hidden></div>
     <section data-step="1">
       <p class="eyebrow">STEP 01 / 06</p><h2>Start with a recording.</h2>
       <p class="intro">Choose a file from your input queue, or import an audio or video recording.</p>
-      <div class="toolbar"><button id="import" class="primary">＋ Import recording</button><button id="refresh" class="quiet">Refresh queue ↻</button></div>
+      <div class="toolbar"><button id="import" class="primary">＋ Import recording</button><button id="refresh" class="quiet">Refresh queue ↻</button><button id="open-recordings" class="quiet">Open my recordings folder</button></div>
+      <div class="quick"><button id="quick" class="primary">I'm in a hurry: transcribe everything</button><p class="hint" id="quick-note">No questions. Originals are kept; the folder opens at the end.</p></div>
       <div class="list-heading"><span>INPUT QUEUE</span><span id="file-count">Loading…</span></div>
       <div id="files" role="radiogroup" aria-label="Queued recordings"></div>
-      <p class="hint">Imports create a copy in input. The file you choose in the system picker stays untouched. This preview processes one recording at a time.</p>
+      <p class="hint">Imports create a copy in input. The files you choose stay untouched. Choose one recording to set language, interval and formats yourself.</p>
     </section>
     <section data-step="2" hidden>
       <p class="eyebrow">STEP 02 / 06</p><h2>Set the scene.</h2>
@@ -54,7 +59,7 @@
       <div class="delivery-grid">
         <div class="retention-col">
           <label for="retention">File in input, after success</label>
-          <select id="retention"><option value="delete-all">Delete it — keep the outputs</option><option value="keep-all">Keep it — archive in processed</option></select>
+          <select id="retention"><option value="keep-all">Keep it — archive in processed</option><option value="delete-all">Delete it — keep the outputs</option></select>
           <p id="retention-note" class="hint"></p>
         </div>
         <fieldset class="output-options"><legend>Outputs to keep</legend>
@@ -115,11 +120,12 @@
       <div class="review-grid">
         <div class="review-left">
           <video id="player" controls preload="metadata"></video>
+          <div id="speeds" role="group" aria-label="Playback speed" title="Space: play or pause · ← →: 5 seconds · &lt; &gt;: speed"><span>Speed</span><button type="button" data-speed="1" aria-pressed="true">1x</button><button type="button" data-speed="1.25" aria-pressed="false">1.25x</button><button type="button" data-speed="1.5" aria-pressed="false">1.5x</button><button type="button" data-speed="2" aria-pressed="false">2x</button></div>
           <p id="subtitle" aria-live="off"></p>
         </div>
-        <div class="cues-col"><ol id="cues" aria-label="Transcript cues"></ol></div>
+        <div class="cues-col"><div id="densities" role="group" aria-label="Subtitle density"><span>Subtitles</span><button type="button" data-density="relaxed" aria-pressed="true" title="One cue per audio chunk, as transcribed">Relaxed</button><button type="button" data-density="standard" aria-pressed="false" title="Up to two lines of about 42 characters">Standard</button><button type="button" data-density="dense" aria-pressed="false" title="One short line">Dense</button><button type="button" id="save-subtitles" hidden>Save SRT + VTT</button><small id="density-note" role="status"></small></div><ol id="cues" aria-label="Transcript cues"></ol></div>
       </div>
-      <p class="hint review-hint">Subtitle timing follows audio chunks of up to about 15 seconds. It is not word alignment, and speaker labels are not verified diarization.</p>
+      <p class="hint review-hint">Subtitle timing follows audio chunks of up to about 15 seconds. It is not word alignment; Standard and Dense estimate the times inside each chunk. Speaker labels are not verified diarization.</p>
       <div class="toolbar review-actions"><button id="review-back" class="quiet">← Back to results</button><button id="review-again" class="quiet">Choose another recording</button></div>
     </section>
     <footer><div id="selection-info">Choose a recording to begin</div><div><button id="back" class="quiet" hidden>← Back</button><button id="next" class="primary">Continue →</button></div></footer>
@@ -130,4 +136,6 @@
   <p id="close-text">A recording is still being processed. Closing now stops it immediately. Chunks already transcribed are kept as checkpoints and the recording stays in input, so a new run with the same settings resumes from there.</p>
   <div class="dialog-actions"><button id="close-cancel" class="quiet">Keep working</button><button id="close-confirm" class="danger">Stop and close</button></div>
 </dialog>
+<dialog id="license-gate" aria-labelledby="gate-title"><h2 id="gate-title">Accept the license to use SbobinAI</h2><div class="gate-columns"><pre id="gate-text" tabindex="0" lang="en"></pre><section id="gate-summary" lang="it" tabindex="0" aria-label="Riassunto in italiano"><h3>In breve, in italiano</h3><p>Questo è un riassunto. Vale il testo inglese qui accanto.</p></section></div><p id="gate-problem" role="alert"></p><div class="dialog-actions"><button class="quiet" id="gate-decline">Close SbobinAI</button><button class="primary" id="gate-accept">I accept the license</button></div></dialog>
+<dialog id="legal" aria-labelledby="legal-title"><h2 id="legal-title"></h2><p class="hint" id="legal-note"></p><pre id="legal-text" tabindex="0"></pre><button class="quiet" id="legal-close">Close</button></dialog>
 </body></html>

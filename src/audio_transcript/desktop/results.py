@@ -12,6 +12,7 @@ import subprocess
 import zipfile
 from pathlib import Path
 
+from ..adapters.ffmpeg import media_input
 from ..application.delivery import ArtifactDelivery
 from ..application.state import read_json
 
@@ -55,7 +56,7 @@ def _last_packet_end(processor, path: Path) -> float | None:
     try:
         out = subprocess.run(
             [ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries",
-             "packet=pts_time,duration_time", "-of", "csv=p=0", str(path)],
+             "packet=pts_time,duration_time", "-of", "csv=p=0", *media_input(path)],
             capture_output=True, text=True, timeout=120, check=False, **flags,
         )  # fmt: skip
         last = next((ln for ln in reversed(out.stdout.splitlines()) if ln.strip()), "")
@@ -74,6 +75,8 @@ def _render_label(delivery) -> str:
         return ""
     if record["encoder"] == "h264_nvenc":
         return " · NVENC" + (", GPU decode" if record.get("gpu_decode") else "")
+    if record["encoder"] != "libx264":
+        return " · system encoder"
     return " · CPU (x264)"
 
 
@@ -153,7 +156,8 @@ def inspect_files(
         rows.append(
             {
                 "name": path.name,
-                "kind": KINDS.get(path.name, "Other"),
+                "kind": KINDS.get(path.name)
+                or ("Subtitles" if path.suffix in {".srt", ".vtt"} else "Other"),
                 "size": size,
                 "state": state,
                 "note": note,

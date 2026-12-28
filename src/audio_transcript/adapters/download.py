@@ -19,7 +19,14 @@ Progress = Callable[[int, int, float], None]
 
 
 class DownloadError(RuntimeError):
-    """The download failed or the result did not match its pinned identity."""
+    """The download failed or the result did not match its pinned identity.
+
+    ``permanent`` is True when trying again at once cannot help.
+    """
+
+    def __init__(self, message: str, *, permanent: bool = False):
+        super().__init__(message)
+        self.permanent = permanent
 
 
 def sha256_file(path: Path) -> str:
@@ -68,7 +75,8 @@ def download_verified(
         part.unlink(missing_ok=True)
         raise DownloadError(
             f"SHA-256 mismatch for {destination.name}: expected {sha256.lower()}, got "
-            f"{actual_hash}. The partial file was removed; nothing was installed."
+            f"{actual_hash}. The partial file was removed; nothing was installed.",
+            permanent=True,
         )
     os.replace(part, destination)
 
@@ -89,7 +97,9 @@ def _fetch(
                 "The server rejected the resume range; the partial file was removed. "
                 "Run setup again."
             ) from exc
-        raise DownloadError(f"HTTP {exc.code} while downloading {url}") from exc
+        raise DownloadError(
+            f"HTTP {exc.code} while downloading {url}", permanent=exc.code in {401, 403, 404, 410}
+        ) from exc
     except (urllib.error.URLError, OSError) as exc:
         raise DownloadError(f"Could not reach {url}: {exc}") from exc
     with response:
@@ -106,6 +116,8 @@ def _fetch(
                     block = response.read(CHUNK_BYTES)
                     if not block:
                         break
+                    if done + len(block) > total:
+                        raise DownloadError(f"{url} sends more data than expected", permanent=True)
                     out.write(block)
                     done += len(block)
                     if progress is not None:

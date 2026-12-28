@@ -14,7 +14,8 @@ import time
 import uuid
 from pathlib import Path
 
-from .ffmpeg import FFmpegProcessor
+from .ffmpeg import FFmpegProcessor, media_input
+from .process import hidden_process
 
 
 def import_media(source: Path, queue: Path) -> Path:
@@ -97,8 +98,7 @@ def waveform(
             "error",
             "-nostdin",
             "-y",
-            "-i",
-            str(source),
+            *media_input(source),
             "-map",
             "0:a:0",
             "-vn",
@@ -149,8 +149,13 @@ def waveform(
     return {"duration": duration, "peaks": values}
 
 
-def hidden_process() -> dict:
-    return {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+def _descendants(pid: int) -> list:
+    try:
+        import psutil
+
+        return psutil.Process(pid).children(recursive=True)
+    except Exception:  # psutil is optional, and the process may be gone
+        return []
 
 
 def stop_process_tree(process: subprocess.Popen) -> None:
@@ -170,8 +175,14 @@ def stop_process_tree(process: subprocess.Popen) -> None:
             timeout=30,
             **hidden_process(),
         )
+    children = _descendants(process.pid)
     if process.poll() is None:
         process.kill()
+    for child in children:  # FFmpeg and the model server would outlive a killed worker
+        try:
+            child.kill()
+        except Exception:
+            continue  # it has already exited
     try:
         process.wait(timeout=10)
     except subprocess.TimeoutExpired:

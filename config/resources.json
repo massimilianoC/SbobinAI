@@ -45,6 +45,34 @@
       "destination": "Qwen3-ASR-1.7B/mmproj-Qwen3-ASR-1.7B-bf16.gguf"
     },
     {
+      "id": "qwen3-asr-0.6b-q8-gguf",
+      "kind": "model",
+      "platforms": [
+        "any"
+      ],
+      "url": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b/Qwen3-ASR-0.6B-Q8_0.gguf",
+      "revision": "b98bf4381df3b400b929dcaff0dc83b6dafe221b",
+      "sha256": "05c9e10cecb37f6fc0cac0e786195dba82f12c15021f0b8a09473dbf3b6f090d",
+      "size_bytes": 804749536,
+      "license": "Apache-2.0 (base model Qwen/Qwen3-ASR-0.6B)",
+      "source": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF",
+      "destination": "Qwen3-ASR-0.6B/Qwen3-ASR-0.6B-Q8_0.gguf"
+    },
+    {
+      "id": "qwen3-asr-0.6b-mmproj-q8",
+      "kind": "projector",
+      "platforms": [
+        "any"
+      ],
+      "url": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+      "revision": "b98bf4381df3b400b929dcaff0dc83b6dafe221b",
+      "sha256": "3b5e371a03e7d14bc1b5a66f38ff3c5eec3a99b3f96deb72b3814da9adafb16d",
+      "size_bytes": 214392544,
+      "license": "Apache-2.0 (base model Qwen/Qwen3-ASR-0.6B)",
+      "source": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF",
+      "destination": "Qwen3-ASR-0.6B/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf"
+    },
+    {
       "id": "silero-vad-onnx",
       "kind": "vad",
       "platforms": [
@@ -183,6 +211,21 @@
       "license": "MIT (ggml-org/llama.cpp)",
       "source": "https://github.com/ggml-org/llama.cpp/releases/tag/b11389",
       "destination": "runtimes/llama.cpp-cpu-b11389"
+    },
+    {
+      "id": "ffmpeg-8.1-win-x64-lgpl",
+      "kind": "tool",
+      "platforms": [
+        "windows-x64"
+      ],
+      "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-shared-8.1.zip",
+      "revision": "autobuild-2026-11-30-12-45",
+      "sha256": "ee25bbe9f737686b2184ff119cada3f3db3371e73d9a5839c63feaee84537d4e",
+      "size_bytes": 81589449,
+      "license": "LGPL-3.0-or-later (FFmpeg and bundled libraries)",
+      "source": "https://github.com/BtbN/FFmpeg-Builds",
+      "destination": "tools/ffmpeg",
+      "install": "zip"
     }
   ],
   "profiles": {
@@ -211,6 +254,24 @@
       "resources": [
         "qwen3-asr-1.7b-bf16-gguf",
         "qwen3-asr-1.7b-mmproj-bf16",
+        "silero-vad-onnx",
+        "llamacpp-b11193-win-cuda-13.4-x64",
+        "llamacpp-b11193-win-cudart-13.4-x64",
+        "llamacpp-b11389-win-x64-vulkan",
+        "llamacpp-b11389-win-x64-cpu",
+        "llamacpp-b11389-macos-arm64-metal",
+        "llamacpp-b11389-macos-x64-cpu",
+        "llamacpp-b11389-linux-x64-vulkan",
+        "llamacpp-b11389-linux-x64-cpu"
+      ]
+    },
+    "qwen3-asr-0.6b-q8": {
+      "description": "Light: Qwen3-ASR 0.6B Q8_0 with Q8_0 audio projector, Silero VAD and the llama.cpp runtimes for this system",
+      "alias": "qwen3-asr-0.6b-q8",
+      "response_mode": "qwen3-asr",
+      "resources": [
+        "qwen3-asr-0.6b-q8-gguf",
+        "qwen3-asr-0.6b-mmproj-q8",
         "silero-vad-onnx",
         "llamacpp-b11193-win-cuda-13.4-x64",
         "llamacpp-b11193-win-cudart-13.4-x64",

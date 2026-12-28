@@ -20,9 +20,10 @@ from pathlib import Path, PurePosixPath
 from ..config import default_fallback
 
 MANIFEST_NAME = "resources.json"
-KINDS = ("model", "projector", "vad", "runtime")
+KINDS = ("model", "projector", "vad", "runtime", "tool")
 BACKENDS = ("cuda", "metal", "vulkan", "cpu")
 INSTALL_MODES = {"zip": ".zip", "tar.gz": ".tar.gz"}
+BUNDLED = Path(__file__).resolve().parents[1] / "bundled"  # exists only in the desktop package
 RUNTIME_MANIFEST_NAME = "runtime-manifest.json"
 DOWNLOAD_FOLDER = ".downloads"
 PROVENANCE_NAME = "PROVENANCE.txt"
@@ -53,7 +54,7 @@ class Resource:
     source: str
     destination: str
     backend: str = ""  # runtime resources: cuda | metal | vulkan | cpu
-    install: str = ""  # runtime resources: "zip" or "tar.gz" = setup extracts it itself
+    install: str = ""  # runtime and tool resources: "zip" or "tar.gz" = extracted by setup
 
 
 class RuntimeInstallError(RuntimeError):
@@ -94,7 +95,8 @@ class PlanItem:
 
 def default_manifest_path() -> Path:
     checkout = Path(__file__).resolve().parents[3] / "config" / MANIFEST_NAME
-    for candidate in (checkout, Path("config") / MANIFEST_NAME):
+    packaged = BUNDLED / MANIFEST_NAME
+    for candidate in (packaged, checkout, Path("config") / MANIFEST_NAME):
         if candidate.is_file():
             return candidate
     return checkout
@@ -166,10 +168,10 @@ def parse_manifest(data: object) -> Manifest:
             )
         install = entry.get("install", "")
         if install and (
-            entry["kind"] != "runtime"
+            entry["kind"] not in {"runtime", "tool"}
             or install not in INSTALL_MODES
             or not entry["url"].lower().endswith(INSTALL_MODES[install])
-            or not backend
+            or (entry["kind"] == "runtime" and not backend)
         ):
             raise ValueError(
                 f"Resource {rid}: install must be 'zip' or 'tar.gz' on a runtime resource "
@@ -388,6 +390,26 @@ def _safe_member(name: str) -> PurePosixPath:
     return pure
 
 
+def _unpack_tool(archive: Path, folder: Path) -> list[str]:
+    """Unpack the programs and licenses of a tool release, without its single top folder."""
+    files = []
+    with zipfile.ZipFile(archive) as bundle:
+        for info in bundle.infolist():
+            member = _safe_member(info.filename)
+            if info.is_dir() or len(member.parts) < 2:
+                continue
+            relative = PurePosixPath(*member.parts[1:])
+            wanted = relative.parts[0] == "bin" or relative.name.upper().startswith("LICENSE")
+            if not wanted or relative.name.lower().startswith("ffplay"):
+                continue
+            target = folder.joinpath(*relative.parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with bundle.open(info) as source, target.open("wb") as out:
+                shutil.copyfileobj(source, out)
+            files.append(relative.as_posix())
+    return files
+
+
 def _unpack_zip(archive: Path, folder: Path) -> list[str]:
     files = []
     with zipfile.ZipFile(archive) as bundle:
@@ -446,10 +468,16 @@ def _unpack_tar(archive: Path, folder: Path) -> list[str]:
 
 
 def extract_runtime_archive(
-    archive: Path, resource: Resource, destination: Path, *, now: datetime | None = None
+    archive: Path,
+    resource: Resource,
+    destination: Path,
+    *,
+    now: datetime | None = None,
+    companions: Collection[tuple[Path, Resource]] = (),
 ) -> list[str]:
     """Extract ``archive`` into ``destination`` atomically; return the extracted file list.
 
+    ``companions`` are more archives for the same folder (CUDA ships its libraries apart).
     The files are unpacked into a sibling temporary folder together with
     ``runtime-manifest.json`` and ``PROVENANCE.txt``; only then is the folder renamed to
     ``destination``. A non-empty ``destination`` that setup did not create is never touched.
@@ -470,7 +498,11 @@ def extract_runtime_archive(
     try:
         try:
             unpack = _unpack_tar if resource.install == "tar.gz" else _unpack_zip
+            if resource.kind == "tool":
+                unpack = _unpack_tool
             files = unpack(archive, scratch)
+            for extra, _resource in companions:
+                files = sorted({*files, *_unpack_zip(extra, scratch)})
         except (zipfile.BadZipFile, tarfile.TarError, EOFError, zlib.error) as exc:
             kind = (resource.install or "zip").upper()
             raise RuntimeInstallError(
@@ -491,6 +523,7 @@ def extract_runtime_archive(
             "license": resource.license,
             "installed_at": stamp,
             "files": files,
+            **({"companions": [item.sha256 for _, item in companions]} if companions else {}),
         }
         (scratch / RUNTIME_MANIFEST_NAME).write_text(
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
@@ -583,11 +616,12 @@ def write_provenance(path: Path, resource: Resource, *, now: datetime | None = N
     target.write_text("\n\n".join(blocks) + "\n", encoding="utf-8")
 
 
-def _toml_string(value: str | list[str]) -> str:
-    return json.dumps(value)
+def _toml_string(value: str | int | list[str]) -> str:
+    # TOML has no surrogate pairs, so characters stay as they are.
+    return json.dumps(value, ensure_ascii=False)
 
 
-def _set_key(text: str, section: str, key: str, value: str | list[str]) -> str:
+def set_key(text: str, section: str, key: str, value: str | int | list[str]) -> str:
     """Replace ``key = ...`` inside ``[section]``; the template must contain it."""
     pattern = re.compile(
         rf"(^\[{re.escape(section)}\]\s*\n(?:(?!^\[).*\n)*?)(^{re.escape(key)}\s*=.*$)",
@@ -630,6 +664,6 @@ def render_config(template: str, manifest: Manifest, profile: Profile, store: Pa
             if backend in runtimes
         ),
     ):
-        text = _set_key(text, section, key, value)
+        text = set_key(text, section, key, value)
     tomllib.loads(text)
     return text
