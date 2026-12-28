@@ -2,6 +2,18 @@
 
 <p align="center"><img src="docs/brand/sbobina.svg" width="420" alt="Sbobina, the SbobinAI mascot: a snake made of cassette tape"></p>
 
+## Download
+
+| Your computer | Download | Then |
+| --- | --- | --- |
+| **Windows 11**, 64-bit | **[SbobinAI for Windows (.zip, 55 MB)](https://github.com/massimilianoC/SbobinAI/releases/download/2026.12.28-feature/SbobinAI-2026.12.28-windows-x64.zip)** | Extract the whole ZIP and open **Install SbobinAI**. [Guide](docs/installer.md#install-on-windows-x64) |
+| **Mac** with Apple Silicon (M1 or later), macOS 14 or later | **[SbobinAI for Mac (.dmg, 82 MB)](https://github.com/massimilianoC/SbobinAI/releases/download/2026.12.28-feature/SbobinAI-2026.12.28-macos-arm64.dmg)** | Open it and start **SbobinAI**. macOS blocks it the first time: [what to do](docs/installer.md#the-macos-warning) |
+
+Setup then downloads the speech model: about 1 GB (light) or 2.8 GB (quality).
+The packages are not signed with a paid certificate, so Windows may warn as well. The other files of the
+[latest release](https://github.com/massimilianoC/SbobinAI/releases/latest) are not needed to
+use SbobinAI: they are sources and checksums. Linux, or from the source: [Quick start](#quick-start).
+
 > **Status: source available, alpha. Expect changes.** The most tested path is
 > **Windows 11 + an NVIDIA GPU (CUDA)**. **macOS on Apple Silicon (Metal)** is beta;
 > Linux, AMD and Intel GPUs are untested. A [desktop package](docs/installer.md)
